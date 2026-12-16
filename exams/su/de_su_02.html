@@ -1,0 +1,1100 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4338ca">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Bài 6 Sử">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../../assets/icons/icon-192.png">
+<title>Bài 6 Sử | Thư viện đề thi THPT</title>
+<style>
+:root{
+  --bg:#eef2f8;--card:#fff;--ink:#172033;--muted:#5b6577;--line:#dbe2ee;
+  --brand:#4338ca;--brand-soft:#eef0ff;--ok:#15803d;--ok-soft:#e8f7ee;
+  --bad:#b91c1c;--bad-soft:#fdeaea;--warn:#b45309;--warn-soft:#fff6e5;
+  --shadow:0 10px 30px rgba(23,32,51,.08)
+}
+*{box-sizing:border-box}
+html{margin:0;padding:0;min-height:100%;width:100%;height:auto;overflow-x:hidden;overflow-y:auto;touch-action:pan-y pinch-zoom}body{margin:0;padding:0;min-height:100%;height:auto;width:100%;overflow-x:hidden;overflow-y:visible;touch-action:pan-y pinch-zoom}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-text-size-adjust:100%;overscroll-behavior-y:auto}
+#app{width:100%;max-width:880px;margin:0 auto;padding:20px 16px calc(96px + env(safe-area-inset-bottom))}
+h1,h2,h3{margin:0;line-height:1.25}
+p{margin:.4em 0}
+.kicker{font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:var(--brand);font-weight:800}
+.title{font-size:1.55rem;margin:6px 0 8px;letter-spacing:-.01em}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
+.start{padding:28px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 4px}
+.chip{background:var(--brand-soft);color:var(--brand);border:1px solid #d9dcfa;border-radius:99px;padding:4px 12px;font-size:.82rem;font-weight:700}
+.panel{background:#f8faff;border:1px solid var(--line);border-radius:14px;padding:16px;margin:18px 0}
+.field{display:block;font-size:.86rem;font-weight:700;color:var(--muted)}
+.field .input{margin-top:6px}
+.input{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;font:inherit;background:#fff;color:var(--ink)}
+.input:focus,.short:focus{outline:2px solid var(--brand);outline-offset:1px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:11px 20px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-weight:800;cursor:pointer;text-decoration:none}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.primary:hover{background:#3730a3}
+.btn.primary:disabled{background:#b9bdd6;border-color:#b9bdd6;cursor:not-allowed}
+.btn.ghost{background:#f4f6fb}
+.btn.block{width:100%;margin-top:18px}
+.note{font-size:.86rem;color:var(--muted)}
+.warnbox{background:var(--warn-soft);border:1px solid #f6d9a8;color:#7c4a03;border-radius:12px;padding:12px 14px;font-size:.9rem;margin-top:16px}
+.quizhead{position:sticky;top:8px;z-index:5;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:14px 18px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.quizhead h1{font-size:1.02rem}
+.timer{font-variant-numeric:tabular-nums;font-weight:900;font-size:1.12rem;background:var(--brand-soft);color:var(--brand);padding:6px 12px;border-radius:10px;white-space:nowrap}
+.timer.low{background:var(--bad-soft);color:var(--bad)}
+.progress{height:8px;background:#e3e8f3;border-radius:99px;overflow:hidden;margin:14px 2px 5px}
+.progress>i{display:block;height:100%;width:100%;background:var(--brand);transform:scaleX(0);transform-origin:left;transition:transform .2s}
+.progressmeta{display:flex;justify-content:space-between;gap:10px;font-size:.82rem;color:var(--muted);margin:0 2px 6px}
+.q{padding:18px;margin:14px 0}
+.qhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.qnum{font-weight:900;color:var(--brand)}
+.qpts{font-size:.78rem;color:var(--muted);white-space:nowrap}
+.q-text p{margin:.35em 0}
+.q-text img,.rev img,.opt img{max-width:100%;height:auto;border-radius:8px}
+.opts{display:grid;gap:9px;margin-top:14px}
+.opt{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--line);border-radius:12px;padding:11px 13px;cursor:pointer;background:#fff}
+.opt:hover{border-color:#b9c3da;background:#fbfcff}
+.opt input{margin-top:4px;accent-color:var(--brand);flex:none}
+.opt .letter{font-weight:900;color:var(--brand);min-width:1.2em}
+.opt .txt{min-width:0}
+.opt:has(input:checked){border-color:var(--brand);background:var(--brand-soft)}
+.tf{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px}
+.tf-text{flex:1 1 260px;min-width:0}
+.tf-choice{display:flex;gap:8px;flex:none;margin-left:auto}
+.tf-choice label{display:block;cursor:pointer;position:relative}
+.tf-choice span{display:block;min-width:74px;min-height:44px;line-height:24px;padding:10px 14px;text-align:center;border:1.5px solid var(--line);border-radius:10px;background:#fff;font-size:.95rem;font-weight:700;transition:background .15s,border-color .15s}
+.tf-choice span:hover{border-color:#b9c3da}
+.tf-choice input{position:absolute;opacity:0;pointer-events:none}
+.tf-choice input:checked + span{border-color:var(--brand);background:var(--brand-soft);color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand)}
+.tf-choice input:focus-visible + span{outline:2px solid var(--brand);outline-offset:2px}
+.short{width:100%;max-width:340px;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;font:inherit;font-size:1.05rem;margin-top:12px;background:#fff}
+.short-hint{font-size:.82rem;color:var(--muted);margin-top:6px}
+.bottombar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(255,255,255,.96);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:center;gap:12px;backdrop-filter:blur(8px)}
+.bottombar .count{font-size:.86rem;color:var(--muted)}
+.btn.submit{background:var(--brand);color:#fff;border:0;border-radius:12px;padding:12px 24px;font:inherit;font-weight:900;cursor:pointer;min-height:48px}
+.btn.submit:hover{background:#3730a3}
+.result{padding:26px}
+.bigscore{font-size:2.7rem;font-weight:900;letter-spacing:-.03em;line-height:1.1}
+.bigscore small{font-size:1rem;color:var(--muted);font-weight:700}
+.scoreline{display:flex;flex-wrap:wrap;gap:22px;align-items:center;margin:16px 0}
+.stats{display:flex;flex-wrap:wrap;gap:8px}
+.stat{background:#f4f6fb;border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:.84rem;font-weight:700}
+.stat.ok{background:var(--ok-soft);color:var(--ok);border-color:#bbebc9}
+.stat.bad{background:var(--bad-soft);color:var(--bad);border-color:#f3c6c6}
+.stat.warn{background:var(--warn-soft);color:var(--warn);border-color:#f0d6a4}
+.rev-slot{padding-top:2px}
+.rev-title{font-size:1.02rem;margin-bottom:4px}
+.rev-filter{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+.rev-grid{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 6px}
+.cell{min-width:36px;height:32px;padding:0 7px;border-radius:8px;border:1px solid var(--line);background:#eef1f7;color:var(--muted);font:inherit;font-size:.82rem;font-weight:800;cursor:pointer;font-variant-numeric:tabular-nums}
+.cell.ok{background:var(--ok-soft);border-color:#bbebc9;color:var(--ok)}
+.cell.part{background:var(--warn-soft);border-color:#f0d6a4;color:var(--warn)}
+.cell.bad{background:var(--bad-soft);border-color:#f3c6c6;color:var(--bad)}
+.cell:hover{filter:brightness(.95)}
+.rev-item.hit{background:var(--brand-soft);border-radius:10px;padding-left:10px;padding-right:10px}
+.fb{margin-top:12px;border-radius:12px;padding:10px 12px;font-size:.9rem;font-weight:700}
+.fb:empty{display:none}
+.fb.ok{background:var(--ok-soft);color:var(--ok)}
+.fb.part{background:var(--warn-soft);color:var(--warn)}
+.fb.bad{background:var(--bad-soft);color:var(--bad)}
+.rev-tab{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:99px;padding:5px 11px;font:inherit;font-size:.82rem;font-weight:700;cursor:pointer}
+.rev-tab span{color:var(--muted);font-weight:800}
+.rev-tab.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.rev-tab.on span{color:#dfe2ff}
+.rev-item{padding:14px 0;border-top:1px solid var(--line)}
+.rev-item:first-of-type{border-top:0;padding-top:10px}
+.rev-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.badge{font-size:.75rem;font-weight:900;padding:2px 9px;border-radius:99px;white-space:nowrap}
+.badge.ok{background:var(--ok-soft);color:var(--ok)}
+.badge.part{background:var(--warn-soft);color:var(--warn)}
+.badge.bad{background:var(--bad-soft);color:var(--bad)}
+.badge.mute{background:#eef1f7;color:var(--muted)}
+.rev-opt{display:flex;gap:8px;padding:6px 9px;border-radius:8px;margin-top:4px;align-items:flex-start;flex-wrap:wrap}
+.rev-opt.is-correct{background:var(--ok-soft)}
+.rev-opt.is-wrong{background:var(--bad-soft)}
+.tag{font-size:.72rem;font-weight:800;padding:1px 7px;border-radius:99px;background:#fff;border:1px solid currentColor}
+.tag.ok{color:var(--ok)}
+.tag.bad{color:var(--bad)}
+.tag.pick{color:var(--brand)}
+.answerline{font-size:.9rem;margin-top:8px;color:var(--muted)}
+.answerline b{color:var(--ink)}
+.result-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.ask{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(15,23,42,.45)}
+.ask[hidden]{display:none}
+.ask-box{width:100%;max-width:430px;background:var(--card);border-radius:16px;padding:20px;box-shadow:0 18px 50px rgba(15,23,42,.3)}
+.ask-box p{margin:0;font-weight:700;line-height:1.45}
+.ask-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}
+@media (max-width:420px){.ask-actions .btn{flex:1}}
+.hist{margin-top:16px;padding:18px}
+.hist-title{font-size:1.02rem;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.hist-count{font-size:.8rem;color:var(--muted);font-weight:700}
+.run{border:1px solid var(--line);border-radius:10px;background:#fff;margin-top:8px}
+.run>summary{cursor:pointer;padding:9px 12px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;font-size:.9rem}
+.run>summary::-webkit-details-marker{display:none}
+.run>summary::before{content:'▸';color:var(--brand);font-weight:900}
+.run[open]>summary::before{content:'▾'}
+.run-no{font-weight:800}
+.run-score{font-weight:800;font-variant-numeric:tabular-nums}
+.run-at{margin-left:auto;color:var(--muted);font-size:.8rem;font-variant-numeric:tabular-nums}
+.run-body{padding:0 12px 12px 30px}
+.run-meta{font-size:.84rem;color:var(--muted);margin-bottom:4px}
+.jumpnav{position:fixed;right:14px;bottom:84px;z-index:15;display:flex;flex-direction:column;gap:8px}
+.jumpnav button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.96);box-shadow:var(--shadow);color:var(--brand);font-size:1rem;font-weight:900;cursor:pointer;line-height:1}
+.jumpnav button:hover{background:var(--brand-soft)}
+body.locked{-webkit-user-select:none;user-select:none}
+body.locked .input,body.locked .short{-webkit-user-select:text;user-select:text}
+@media (max-width:560px){
+  #app{padding:12px 10px calc(92px + env(safe-area-inset-bottom))}
+  .start,.result{padding:20px}
+  .q{padding:14px}
+  .title{font-size:1.3rem}
+  .quizhead{padding:12px 14px;top:6px}
+  .bottombar{padding:9px 10px}
+  .bottombar .count{max-width:45%}
+  .btn.submit{padding:11px 18px}
+  .jumpnav{right:10px;bottom:76px}
+  .jumpnav button{width:40px;height:40px}
+}
+@media print{
+  body{background:#fff}
+  #app{max-width:none;padding:0}
+  .bottombar,.result-actions,.jumpnav,.ask{display:none}
+  .quizhead{position:static;box-shadow:none}
+}
+#offline-status{margin:8px auto 0;padding:6px 12px;max-width:880px;width:calc(100% - 24px);border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--muted);font-size:.78rem;line-height:1.35}
+#offline-status[data-state="ready"]{background:var(--ok-soft);border-color:#b8e5c6;color:#166534}
+#offline-status[data-state="limited"]{background:var(--warn-soft);border-color:#f6d9a8;color:#7c4a03}
+@media (max-width:560px){#offline-status{margin-top:6px;font-size:.74rem}}
+.backlink{display:inline-flex;align-items:center;gap:6px;margin:10px auto 0;padding:0 12px;max-width:880px;width:calc(100% - 24px);color:var(--brand,#4338ca);text-decoration:none;font-size:.9rem;font-weight:600}
+.backlink:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+<div id="offline-status" role="status" aria-live="polite">Đang kiểm tra khả năng dùng ngoại tuyến…</div>
+<a class="backlink" href="../../index.html"><span aria-hidden="true">←</span> Thư viện đề</a>
+<div id="app"></div>
+<script id="quiz-data" type="application/json">{"v":1,"title":"Bài 6 Sử","settings":{"mode":"practice","attempts":0,"minutes":0,"showAnswers":true,"shuffle":true,"instant":true,"lockdown":true},"questions":[{"type":"single","question":"Nội dung nào sau đây phản ánh đúng về bối cảnh lịch sử của cuộc Tổng khởi nghĩa tháng Tám năm 1945 ở Việt Nam?","options":["Có sự đan xen giữa yếu tố thời cơ với nguy cơ.","Quân Đồng minh đã kịp kéo vào Đông Dương.","Nhật Bản đầu hàng quân Phát xít vô điều kiện.","Thực dân Pháp là kẻ thù trực tiếp của cách mạng."],"correct":0,"correctList":[],"correctTF":[],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"single","question":"Đọc đoạn thông tin sau và trả lời câu hỏi: “Hỡi quốc dân đồng bào! Phát xít Nhật đã đầu hàng Đồng minh, quân Nhật đã bị tan rã tại khắp các mặt trận, kẻ thủ chúng ta đã ngã gục .. “.  (Ủy ban Khởi nghĩa toàn quốc, Quân lệnh số 1).  Đoạn thông tin trên phản ánh","options":["điều kiện khách quan thuận lợi của Tổng khởi nghĩa tháng Tám.","phát xít Nhật đã đầu hàng quân Đồng minh và rút khỏi Việt Nam.","điều kiện chủ quan thuận lợi cho cuộc Tổng khởi nghĩa tháng Tám.","Cách mạng tháng Tám đã thành công ở Việt Nam và Đông Dương."],"correct":0,"correctList":[],"correctTF":[],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"single","question":"Sự kiện nào sau đây đã tạo điều kiện thuận lợi cho Tổng khởi nghĩa giành chính quyền ở Việt Nam (tháng 8 năm 1945)?","options":["Phát xít Nhật đầu hàng Đồng minh.","Liên Xô rút khỏi cuộc chiến tranh.","Phát xít Đức đánh chiếm châu Âu.","Chiến tranh thế giới thứ hai bùng nổ."],"correct":0,"correctList":[],"correctTF":[],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"single","question":"Nội dung nào sau đây không phải là điều kiện bùng nổ của cuộc Tổng khởi nghĩa tháng Tám năm 1945 ở Việt Nam?","options":["Đảng, quần chúng nhân dân đã sẵn sàng hành động.","Lực lượng trung gian đã ngả hẳn về phía cách mạng.","Phát xít Nhật đảo chính lật đổ Pháp ở Đông Dương.","Phát xít Nhật đầu hàng Đồng minh không điều kiện."],"correct":2,"correctList":[],"correctTF":[],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"single","question":"Thời cơ của Tổng khởi nghĩa tháng Tám năm 1945 ở Việt Nam được xác định trong khoảng thời gian từ khi","options":["Quân Nhật đảo chính Pháp đến trước khi quân Đồng minh vào Đông Dương.","Mỹ tuyên chiến với Nhật đến trước khi quân Đồng minh vào Đông Dương.","Quân Nhật đảo chính Pháp đến trước khi quân Đồng minh vào Đông Dương.","Nhật đầu hàng Đồng minh đến trước khi quân Đồng minh vào Đông Dương."],"correct":3,"correctList":[],"correctTF":[],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"single","question":"Nhận xét nào sau đây là đúng về cuộc Tổng khởi nghĩa tháng Tám năm 1945 ở Việt Nam?","options":["Điều kiện khách quan giữ vai trò quyết định đến thắng lợi của cách mạng.","Sự kiện Nhật đảo chính Pháp là điều kiện bùng nổ cuộc tổng khởi nghĩa.","Những điều kiện chủ quan quyết định thắng lợi của cuộc tổng khởi nghĩa.","Thắng lợi của tổng khởi nghĩa không phụ thuộc vào điều kiện khách quan."],"correct":2,"correctList":[],"correctTF":[],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"single","question":"Đọc đoạn tư liệu sau đây và trả lời câu hỏi: “Quân Nhật ở Đông Dương rệu rã. Chính phủ thân Nhật Trần Trọng Kim hoang mang tột độ. Điều kiện khách quan thuận lợi cho Tổng khởi nghĩa đã đến”.  Điều kiện khách quan thuận lợi nào được đề cập trong đoạn trích trên?","options":["Sự ủng hộ của quân Anh và Liên Xô.","Kẻ thù của cách mạng đã suy yếu.","Quần chúng đã sẵn sàng đấu tranh.","Các lực lượng vũ trang đã vào vị trí."],"correct":1,"correctList":[],"correctTF":[],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"single","question":"Trung ương Đảng và Tổng bộ Việt Minh thành lập Ủy ban khởi toàn quốc khi","options":["Đảng ta nhận được thông tin về việc phát xít Nhật sắp đầu hàng.","Chính phủ thân Nhật Trần Trọng Kim được củng cố vững chắc.","phát xít Nhật đã tuyên bố đầu hàng Đồng minh không điều kiện.","Phát xít Đức chính thức đầu hàng quân Đồng minh vô điều kiện."],"correct":0,"correctList":[],"correctTF":[],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"single","question":"Một trong những hành động thể hiện sự nhạy bén, kịp thời của Đảng Cộng sản Đông Dương trước những chuyển biến của tình hình thế giới vào đầu tháng 8-1945 là","options":["thành lập Ủy ban dân tộc giải phóng Việt Nam.","triệu tập Hội nghị toàn quốc của Đảng Tân Trào.","đã gấp rút thành lập 19 ban xung phong Nam tiến.","lập Ủy ban khởi nghĩa toàn quốc, ra quân lệnh số 1."],"correct":3,"correctList":[],"correctTF":[],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"single","question":"Sự kiện Đại hội Quốc dân được triệu tập ở Tân Trào (Tuyên Quang) vào tháng 8 năm 1945 có ý nghĩa nào sau đây?","options":["Khẳng định sức mạnh của cơ quan quyền lực cao nhất.","Đề ra chủ trương tiến hành cuộc kháng chiến toàn quốc.","Góp phần tăng cường sức mạnh nội lực của toàn dân tộc.","Đề cao quyền dân tộc tự quyết của ba nước Đông Dương."],"correct":2,"correctList":[],"correctTF":[],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"single","question":"Sự kiện nào sau đây là thời cơ “ngàn năm có một” để nhân dân Việt Nam Tồng khởi nghĩa giành chính quyền năm 1945?","options":["Nhật Bản đầu hàng Đồng minh.","Nhật đảo chính thực dân Pháp.","Thành lập Mặt trận Việt minh.","Mỹ tham chiến chống Nhật."],"correct":0,"correctList":[],"correctTF":[],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"single","question":"Cách mạng tháng Tám năm 1945 ở Việt Nam nổ ra trong bối cảnh nào sau đây?","options":["Đảng Cộng sản Đông Dương đã có quá trình chuẩn bị lâu dài, chu đáo.","Nhiều cuộc tổng công kích đã diễn ra quyết liệt trong phạm vi cả nước.","Thực dân Pháp câu kết chặt chẽ giữa với Chính phủ Trần Trọng Kim.","Lực lượng trung gian trong nước chỉ ủng hộ Chính phủ Trần Trọng Kim."],"correct":0,"correctList":[],"correctTF":[],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"single","question":"Nhận xét nào sau đây không phản ánh về vấn đề “thời cơ” của Tổng khởi nghĩa tháng Tám năm 1945 ở Việt Nam?","options":["Nhân dân Việt Nam không cam chịu kiếp nô lệ thêm nữa.","Không còn lực lượng đế quốc thống trị nhân dân Việt Nam.","Quân Đồng minh và quân Pháp chưa kịp vào Đông Dương.","Đảng Cộng sản đã có quá trình chuẩn bị lâu dài và chu đáo."],"correct":1,"correctList":[],"correctTF":[],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"single","question":"Ngày 30 - 8 - 1945, vua Bảo Đại tuyên bố thoái vị là sự kiện đánh dấu","options":["nhiệm vụ dân tộc của cách mạng hoàn thành.","nhiệm vụ dân chủ của cách mạng hoàn thành.","chế độ phong kiến ở Việt Nam đã bị sụp đổ.","cuộc Tổng khởi nghĩa thắng lợi trên cả nước."],"correct":2,"correctList":[],"correctTF":[],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"single","question":"Sự kiện nào dưới đây đánh dấu nước Việt Nam Dân chủ Cộng hòa được thành lập?","options":["Đại hội Quốc dân được triệu tập tại Tân Trào (8-1945).","Vua Bảo Đại tuyên bố thoái vị (30-8-1945).","Chủ tịch Hồ Chí Minh đọc bản Tuyên ngôn Độc lập (2-9-1945).","Hội nghị toàn quốc của Đảng họp tại Tân Trào (8-1945)."],"correct":2,"correctList":[],"correctTF":[],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"single","question":"Trong Cách mạng tháng Tám năm 1945 ở Việt Nam, tỉnh nào sau đây giành được chính quyền vào ngày 18-8-1945?","options":["Bắc Giang.","Hà Tiên.","Hà Nội.","Thái Nguyên."],"correct":0,"correctList":[],"correctTF":[],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"single","question":"Nguyên nhân chủ quan nào dẫn đến thắng lợi của Cách mạng tháng Tám năm 1945 ở Việt Nam?","options":["Thắng lợi của quân Đồng minh trong chiến đấu chống chủ nghĩa phát xít.","Sự đoàn kết chiến đấu của nhân dân ba nước Việt Nam, Ai Lao, Cao Miên.","Nhận được sự ủng hộ về vật chất, tinh thần của các nước xã hội chủ nghĩa.","Phát huy được truyền thống yêu nước và đại đoàn kết của dân tộc Việt Nam."],"correct":3,"correctList":[],"correctTF":[],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"single","question":"Nội dung nào sau đây phản ánh đúng về cuộc Cách mạng tháng Tám năm 1945 của Việt Nam?","options":["Có quá trình xây dựng hậu phương kháng chiến chu đáo.","Chủ động tấn công địch giành quyền chủ động ở Bắc Bộ.","Là cuộc cách mạng có tính chất dân chủ mới và điển hình.","Có sự kết hợp giữa sức mạnh dân tộc và sức mạnh thời đại."],"correct":3,"correctList":[],"correctTF":[],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"single","question":"Một trong những nguyên nhân khách quan dẫn đến thắng lợi của Cách mạng tháng Tám năm 1945 ở Việt Nam là","options":["lực lượng cách mạng đã có quá trình được chuẩn bị chu đáo và đầy đủ.","vai trò lãnh đạo sáng suốt, đúng đắn của Đảng Cộng sản Đông Dương.","thắng lợi của phe Đồng minh trong cuộc chiến chống quân đội phát xít.","sự ủng hộ trực tiếp về vật chất, tinh thần của các nước xã hội chủ nghĩa."],"correct":2,"correctList":[],"correctTF":[],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"single","question":"Với thắng lợi của Cách mạng tháng Tám năm 1945 ở Việt Nam, khẩu hiệu nào sau đây đã trở thành hiện thực?","options":["“Độc lập dân tộc”.","“Chủ nghĩa xã hội”.","“Người cày có ruộng”.","“Ruộng đất về tay dân cày”."],"correct":0,"correctList":[],"correctTF":[],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"single","question":"Sự kiện nào của Việt Nam ở thế kỉ XX đã mở ra kỉ nguyên độc lập, tự do, nhân dân lao động lên nắm chính quyền, làm chủ đất nước?","options":["Chiến thắng Điện Biên Phủ (1954).","Thắng lợi của Cách mạng tháng Tám (1945).","Phong trào “Đồng khởi” thắng lợi (1959-1960).","Hiệp định Giơ-ne-vơ được ký kết (1954)."],"correct":1,"correctList":[],"correctTF":[],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"single","question":"Sự kiện nào sau đây được đánh giá là “mãi mãi đi vào lịch sử Việt Nam là một trong những ngày hội lớn nhất, vẻ vang nhất của lịch sử dân tộc”?","options":["Chiến dịch lịch sử Điện Biên Phủ thắng lợi làm phá sản hoàn toàn kế hoạch Nava.","Cuộc Tổng tuyển cử bầu quốc hội đầu tiên của Việt Nam diễn ra trên khắp cả nước.","Chủ tịch Hồ Chí Minh thay mặt Chính phủ lâm thời đọc bản Tuyên ngôn Độc lập.","Cuộc kháng chiến chống Mỹ, cứu nước của nhân dân Việt Nam đã giành thắng lợi."],"correct":2,"correctList":[],"correctTF":[],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"single","question":"Trong lịch sử dân tộc Việt Nam, kỉ nguyên độc lập, tự do và phát triển dưới chế độ Dân chủ Cộng hòa được bắt đầu từ thành công nào sau đây?","options":["Kháng chiến chống Mỹ, cứu nước (1954-1975).","Công cuộc thống nhất đất nước về mặt nhà nước (1976).","Kháng chiến chống thực dân Pháp (1945-1954).","Cách mạng tháng Tám năm 1945 giành được thắng lợi."],"correct":3,"correctList":[],"correctTF":[],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"single","question":"Nhà nước Việt Nam Dân chủ Cộng hòa được thành lập năm 1945 là nhà nước của","options":["công, nông, binh.","toàn thể nhân dân.","công nhân và nông dân.","công, nông và trí thức."],"correct":1,"correctList":[],"correctTF":[],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"single","question":"Nội dung nào sau đây là ý nghĩa lịch sử của Cách mạng tháng Tám năm 1945 đối với lịch sử Việt Nam?","options":["Ảnh hưởng trực tiếp đến cách mạng Cao Miên.","Cổ vũ phong trào giải phóng dân tộc thể giới.","Mở ra kỷ nguyên độc lập tự do của dân tộc.","Làm suy yếu lực lượng của chủ nghĩa đế quốc."],"correct":2,"correctList":[],"correctTF":[],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"single","question":"Bài học kinh nghiệm rút ra từ thắng lợi của Cách mạng tháng Tám năm 1945 có thể vận dụng trong sự nghiệp xây dựng, bảo vệ Tổ quốc Việt Nam hiện nay là","options":["kết hợp đấu tranh quân sự trên mặt trận chính trị, ngoại giao.","xây dựng lực lượng vũ trang nhân dân là nhiệm vụ hàng đầu.","xây dựng và phát huy sức mạnh khối đại đoàn kết toàn dân.","tăng cường liên minh chiến đấu giữa ba nước Đông Dương."],"correct":2,"correctList":[],"correctTF":[],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"single","question":"Một trong những bài học kinh nghiệm rút ra từ thắng lợi của Cách mạng tháng Tám năm 1945 có thể vận dụng trong sự nghiệp xây dựng và bảo vệ Tổ quốc Việt Nam hiện nay là","options":["Xây dựng lực lượng vũ trang nhân dân là nhiệm vụ hàng đầu.","Tăng cường liên minh chiến đấu giữa ba nước Đông Dương.","Kết hợp đấu tranh quân sự với đấu tranh chính trị, ngoại giao.","Kết hợp chặt chẽ sức mạnh dân tộc với sức mạnh của thời đại."],"correct":3,"correctList":[],"correctTF":[],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"single","question":"Thực tiễn mối quan hệ giữa điều kiện bùng nổ cuộc Tổng khởi nghĩa tháng Tám năm 1945 cho thấy biện pháp quyết định để Việt Nam hội nhập quốc tế thành công là phải","options":["chuẩn bị thực lực và coi điều kiện chủ quan quyết định.","liên minh với các cường quốc để tìm kiếm sự viện trợ.","tiến hành trao đổi quốc tế để xây dựng, đào tạo nhân lực.","mở rộng quan hệ quốc tế để tận dụng cơ hội phát triển."],"correct":0,"correctList":[],"correctTF":[],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"single","question":"Từ nghệ thuật “chớp thời cơ” trong Tổng khởi nghĩa tháng Tám năm 1945, bài học nào sau đây được rút ra cho sự nghiệp xây dựng và bảo vệ Tổ quốc hiện nay?","options":["Đảng phải tập hợp, tổ chức các lực lượng yêu nước rộng rãi vào mặt trận Tổ quốc Việt Nam.","Đảng phải có đường lối lãnh đạo đúng đắn trên cơ sở vận dụng sáng tạo chủ nghĩa Mác-Lênin","Đảng nắm bắt được tình hình thực tiễn để đề ra các chủ trương, biện pháp cách mạng phù hợp.","Đảng phải lấy dân làm gốc trên cơ sở lý luận chủ nghĩa Mác – Lênin và tư tưởng Hồ Chí Minh."],"correct":2,"correctList":[],"correctTF":[],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"single","question":"Nội dung nào sau đây phản ánh đúng về lực lượng vũ trang trong Cách mạng tháng Tám năm 1945 ở Việt Nam?","options":["Lực lượng toàn dân tộc được tổ chức, giác ngộ, rèn luyện qua đấu tranh.","Lực lượng giữ vai trò nòng cốt, quyết định đến thắng lợi của cách mạng.","Lực lượng tiêu hao sinh lực địch, làm hậu thuẫn cho lực lượng chính trị.","Là cơ sở vững chắc để xây dựng, mở rộng lực lượng chính trị cách mạng."],"correct":2,"correctList":[],"correctTF":[],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"truefalse","question":"Cho đoạn tư liệu sau đây: “Nói về thắng lợi của cách mạng tháng Tám, Chủ tịch Hồ Chí Minh đã viết: “Vì sao có cuộc thắng lợi đó? Một phần là vì tình hình quốc tế thuận tiện cho ta. Nhất là vì lực lượng của cuộc toàn dân đoàn kết. Tất cả các dân tộc, các giai cấp, các địa phương, các tôn giáo đều nổi dậy theo lá cờ Việt Minh để tranh lại quyền độc lập cho tổ quốc. Lực lượng toàn dân là lực lượng vĩ đại hơn hết. Không ai thắng được lực lượng đó”.” (Hồ Chí Minh, Toàn tập, Tập 4, NXB Chính trị Quốc gia, Hà Nội, 2011, tr.19)","options":["Sức mạnh đoàn kết toàn dân là một trong những nhân tố làm nên thắng lợi của Cách mạng tháng Tám năm 1945 ở Việt Nam.","Cách mạng tháng Tám thành công là kết quả của sự kết hợp giữa nhân tố chủ quan và khách quan, trong đó nhân tố khách quan giữ vai trò quyết định.","Cách mạng tháng Tám đã vận dụng tốt nghệ thuật chớp thời cơ, nổi dậy giành chính quyền từ khi Nhật đầu hàng đồng minh đến trước khi quân đồng minh vào giải giáp quân đội Nhật.","Khối đại đoàn kết của dân tộc Việt Nam bắt đầu hình thành từ khi Đảng Cộng sản Việt Nam được thành lập và phát triển lên đỉnh cao nhất là trong cách mạng tháng Tám năm 1945."],"correct":0,"correctList":[],"correctTF":[true,false,true,false],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"truefalse","question":"Cho đoạn tư liệu sau đây: Tháng 8 - 1945, khi thời cơ cách mạng xuất hiện, Đảng quyết định tổng khởi nghĩa và chủ trương: “Phải chiếm ngay những nơi chắc thắng, không kể thành phố hay thôn quê. Thành lập những uỷ ban nhân dân ở những nơi ta làm chủ”. Về nhiệm vụ quân sự, Hội nghị toàn quốc của Đảng quyết định “chớp lấy những căn cứ chính (cả các đô thị) trước khi quân Đồng minh vào.” (Vũ Quang Hiển (chủ biên), Cách mạng tháng Tám năm 1945 (một số chuyên khảo),  NXB Đại học Thái Nguyên, 2013, tr.133)","options":["Khi thời cơ cách mạng xuất hiện, Đảng Cộng sản Đông Dương đã phát động tổng khởi nghĩa ở cả hai địa bàn nông thôn và thành thị.","Trong quá trình khởi nghĩa giành chính quyền, khởi nghĩa ở nông thôn có tác dụng quyết định thắng lợi của Cách mạng tháng Tám năm 1945.","Hình thái của cuộc Cách mạng tháng Tám năm ở Việt Nam 1945 là từ thành thị phát triển về nông thôn, trong đó thắng lợi ở thành thị giữ vai trò quyết định.","Kết hợp hài hoà khởi nghĩa ở nông thôn và thành thị là một nét độc đáo của Cách mạng tháng Tám năm 1945 ở Việt Nam do Đảng Cộng sản Đông Dương lãnh đạo."],"correct":0,"correctList":[],"correctTF":[true,false,false,true],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"truefalse","question":"Đọc đoạn tư liệu sau đây: “Cách mạng ở đâu thành công cũng phải đổ máu nhiều. Có nước phải chặt đầu vua. Có nước đồng bào chia đảng phái, chém giết lẫn nhau liên tiếp trong bao nhiêu năm. Nước ta, vua tự thoái vị, các đảng phái không có mây. Trong một thời gian ngăn, các giai cấp đoàn kết thành một khối, muôn dân đoàn kết để mưu cầu hạnh phúc chung là nước nhà hoàn toàn độc lập và chống được giặc xâm lăng, đuổi thực dân tham ác ngoài bờ cõi”. (Hồ Chí Minh, Toàn tập, Tập 4, NXB Chính trị Quốc gia, Hà Nội, 2000, tr.43 - 44)","options":["Trong tiến trình Cách mạng tháng Tám năm 1945, sự kiện Vua Bảo Đại đã thoái vị chứng tỏ chế độ phong kiến Việt Nam hoàn toàn sụp đổ.","Thành công của Cách mạng tháng Tám là do Đảng Cộng sản Đông Dương đã nhanh chóng chớp thời cơ khi Nhật đảo chính Pháp trên toàn cõi Đông Dương.","Đoạn tư liệu trên thể hiện tư tưởng nhân văn của Đảng Cộng sản Đông Dương trong quá trình lãnh đạo Cách mạng tháng Tám năm 1945 ở Việt Nam.","Tinh thần đoàn kết của toàn dân là nhân tố quan trọng để giành được độc lập trong Cách mạng tháng Tám năm 1945 ở Việt Nam."],"correct":0,"correctList":[],"correctTF":[true,false,true,true],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"truefalse","question":"Đọc đoạn tư liệu sau đây: “Trước thắng lợi vĩ đại của Liên Xô đánh tan đạo quân Quan Đông của phát xít Nhật, buộc Nhật phải đầu hàng không điều kiện, Đảng ta đã kịp thời nắm lấy thời cơ có một không hai đó để phát động cao trào tổng khởi nghĩa, dựa vào lực lượng chính trị của đông đảo quần chúng ở thành thị và nông thôn kết hợp với các lực lượng vũ trang cách mạng, đập tan các cơ quan đầu não của địch ở thủ đô và các thành phố, xóa bỏ hoàn toàn hệ thống cai trị của địch ở nông thôn, giành chính quyền trong phạm vi cả nước.” (Lê Duẩn, Dưới lá cờ vẻ vang của Đảng, vì độc lập, tự do, vì chủ nghĩa xã hội, tiến lên giành những thắng lợi mới, NXB Sự thật, Hà Nội, 1976, tr.48)","options":["Cách mạng tháng Tám năm 1945 ở Việt Nam đã giải quyết thành công vấn đề cơ bản của một cuộc cách mạng xã hội.","Thời cơ “có một không hai” nhắc đến trong đoạn tư liệu bắt đầu từ khi Nhật đầu hàng Đồng minh đến trước khi quân Đồng minh rút khỏi Đông Dương.","Lực lượng trung gian ngả hẳn về phía cách mạng là một trong những dấu hiệu cho thấy thời cơ Cách mạng tháng Tám (1945) đã chín muồi.","Đoạn tư liệu trên đề cập đến diễn biến chính của cuộc Cách mạng tháng Tám năm 1945 ở Việt Nam."],"correct":0,"correctList":[],"correctTF":[true,false,true,false],"correctAnswer":"","tfScoring":"partial","points":1},{"type":"truefalse","question":"Đọc đoạn tư liệu sau đây: “Không những giật tung được xiềng xích của bọn đế quốc phát xít, Cách mạng tháng Tám lại lật nhào được chế độ quân chủ thành lập trên đất nước ta hàng chục thế kỉ, làm cho nước Việt Nam thành một nước cộng hoà dân chủ. Cách mạng tháng Tám tỏ rõ tinh thần chống phát xít và yêu chuộng dân chủ và hòa bình của nhân dân Việt Nam. Cách mạng tháng Tám đã chọc thủng được hệ thống thuộc địa của chủ nghĩa đế quốc ở một trong những mắt xích yếu nhất của nó, mở đầu cho quá trình tan rã không thể cứu vãn được của chủ nghĩa thực dân thế giới”. (Trường Chinh, Cách mạng dân tộc dân chủ nhân dân Việt Nam - Tác phẩm chọn lọc, Tập I, NXB Sự thật, Hà Nội, 1975, tr. 388 – 389, 391)","options":["Đoạn tư liệu trên đề cập đến nguyên nhân thắng lợi của Cách mạng tháng Tám năm 1945 ở Việt Nam.","Cách mạng tháng Tám năm 1945 ở Việt Nam là một sự kiện có tầm quan trọng quốc tế to lớn và tính thời đại sâu sắc vì đã buộc phát xít Nhật đầu hàng Đồng minh.","Trong bối cảnh hiện nay, những bài học của Cách mạng tháng Tám năm 1945 ở Việt Nam vẫn còn nguyên giá trị, đặc biệt là đối với công cuộc hội nhập quốc tế.","Thắng lợi Cách mạng tháng Tám năm 1945 ở Việt Nam đã giải quyết triệt để những nhiệm vụ chiến lược của cách mạng, đưa đất nước bước sang một giai đoạn mới."],"correct":0,"correctList":[],"correctTF":[false,false,true,false],"correctAnswer":"","tfScoring":"partial","points":1}],"id":"su_02","legacyIds":["552cb6a74087"]}</script>
+<script src="../../assets/js/class-options.js"></script>
+<script src="../../assets/js/result-queue.js"></script>
+<script>(function clientApp(buildOrder) {
+    'use strict';
+
+    var DATA = JSON.parse(document.getElementById('quiz-data').textContent);
+    var QS = DATA.questions || [];
+    var CFG = DATA.settings || {};
+    var app = document.getElementById('app');
+    var KEY = 'exam_history_' + DATA.id;
+    var LEGACY_KEYS = (DATA.legacyIds || []).map(function (id) { return 'offlineQuiz:' + id; });
+    // Chuyển lịch sử của bản xuất cũ sang khóa mới (chạy một lần).
+    (function migrateLegacyHistory() {
+        try {
+            if (localStorage.getItem(KEY)) return;
+            for (var i = 0; i < LEGACY_KEYS.length; i++) {
+                var old = localStorage.getItem(LEGACY_KEYS[i]);
+                if (old) { localStorage.setItem(KEY, old); return; }
+            }
+        } catch (e) {}
+    })();
+    var MAX_ATTEMPTS = CFG.mode === 'practice' ? (CFG.attempts || 0) : 1;
+    var timerId = null;
+    var state = readState();
+
+    function readState() {
+        try {
+            var raw = JSON.parse(localStorage.getItem(KEY));
+            if (raw && typeof raw === 'object') {
+                raw.runs = Array.isArray(raw.runs) ? raw.runs : [];
+                return raw;
+            }
+        } catch (e) {}
+        return { runs: [] };
+    }
+
+    function writeState() {
+        try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    function esc(v) {
+        return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+
+    function pointsOf(q) {
+        var n = Number(q.points);
+        if (!isFinite(n) || n <= 0) return 1;
+        return Math.min(n, 100);
+    }
+
+    function round2(n) { return Math.round(n * 100) / 100; }
+    function fmtNum(n) { return String(round2(n)).replace('.', ','); }
+    function letter(i) { return String.fromCharCode(65 + i); }
+
+    // Thu tu hien thi cac phuong an cua 1 cau trong 1 luot (luu theo cau goc de
+    // cham diem khong doi). Luot cu / cau dung-sai -> giu nguyen thu tu goc.
+    function optionOrderOf(qi, source) {
+        var n = ((QS[qi] || {}).options || []).length;
+        var saved = source && source.optOrder ? source.optOrder[qi] : null;
+        if (Array.isArray(saved) && saved.length === n) return saved;
+        var order = [];
+        for (var i = 0; i < n; i++) order.push(i);
+        return order;
+    }
+
+    // Chu cai theo vi tri hien thi cua luot, sap xep A..D cho de doc.
+    function displayLetters(list, order) {
+        return (list || []).map(function (oi) {
+            return order.indexOf(oi);
+        }).filter(function (at) {
+            return at >= 0;
+        }).sort(function (a, b) {
+            return a - b;
+        }).map(letter).join(', ');
+    }
+
+    // Tron lua chon rieng cho tung cau (chi cau co A/B/C/D; cau dung-sai giu a) b) c) d)).
+    function newOptionOrder() {
+        var map = {};
+        QS.forEach(function (q, qi) {
+            if ((q.type === 'single' || q.type === 'multi') && (q.options || []).length > 1) {
+                map[qi] = buildOrder(q.options.length, CFG.shuffle);
+            }
+        });
+        return map;
+    }
+
+    // So sanh dap an tra loi ngan giong lib/short-answer.js (so nguyen/thap phan).
+    function normNum(v) {
+        if (typeof v !== 'string' && typeof v !== 'number') return null;
+        var s = String(v).trim();
+        if (!s || s.length > 50) return null;
+        s = s.replace(',', '.');
+        var m = /^([+-]?)(\d*)(?:\.(\d*))?$/.exec(s);
+        if (!m) return null;
+        var intPart = m[2] || '';
+        var frac = m[3] || '';
+        if (!intPart && !frac) return null;
+        intPart = intPart.replace(/^0+/, '') || '0';
+        frac = frac.replace(/0+$/, '');
+        var neg = m[1] === '-' && !(intPart === '0' && frac === '');
+        return (neg ? '-' : '') + intPart + (frac ? '.' + frac : '');
+    }
+
+    function numEquals(a, b) {
+        var x = normNum(a), y = normNum(b);
+        return !!x && x === y;
+    }
+
+    function scoreQuestion(q, ans) {
+        if (q.type === 'single') return ans === q.correct ? 1 : 0;
+        if (q.type === 'multi') {
+            var given = Array.isArray(ans) ? ans.slice().sort(function (a, b) { return a - b; }) : [];
+            var right = Array.isArray(q.correctList) ? q.correctList.slice().sort(function (a, b) { return a - b; }) : [];
+            if (given.length !== right.length || !given.length) return 0;
+            for (var i = 0; i < given.length; i++) if (given[i] !== right[i]) return 0;
+            return 1;
+        }
+        if (q.type === 'truefalse') {
+            var correct = 0;
+            var total = (q.correctTF || []).length;
+            if (!total) return 0;
+            for (var j = 0; j < total; j++) {
+                if (Array.isArray(ans) && ans[j] === q.correctTF[j]) correct++;
+            }
+            if (q.tfScoring === 'equal') return correct / total;
+            if (total === 4) return [0, 0.1, 0.25, 0.5, 1][correct];
+            return correct / total;
+        }
+        if (q.type === 'shortanswer') return numEquals(ans, q.correctAnswer) ? 1 : 0;
+        return 0;
+    }
+
+    function hasAnyAnswer(q, a) {
+        if (q.type === 'single') return typeof a === 'number' && a >= 0;
+        if (q.type === 'multi') return Array.isArray(a) && a.length > 0;
+        if (q.type === 'truefalse') return Array.isArray(a) && a.some(function (v) { return v === true || v === false; });
+        return String(a == null ? '' : a).trim() !== '';
+    }
+
+    function isComplete(q, a) {
+        if (q.type === 'single') return typeof a === 'number' && a >= 0;
+        if (q.type === 'multi') return Array.isArray(a) && a.length > 0;
+        if (q.type === 'truefalse') {
+            return Array.isArray(a) && a.length === (q.options || []).length &&
+                a.every(function (v) { return v === true || v === false; });
+        }
+        return String(a == null ? '' : a).trim() !== '';
+    }
+
+    function computeResult(answers) {
+        var score = 0, max = 0, correct = 0, partial = 0, wrong = 0, unanswered = 0;
+        QS.forEach(function (q, i) {
+            var pts = pointsOf(q);
+            var ratio = scoreQuestion(q, answers[i]);
+            max += pts;
+            score += ratio * pts;
+            if (ratio === 1) correct++;
+            else if (!hasAnyAnswer(q, answers[i])) unanswered++;
+            else if (ratio > 0) partial++;
+            else wrong++;
+        });
+        return {
+            score: round2(score), maxScore: round2(max),
+            correct: correct, partial: partial, wrong: wrong, unanswered: unanswered
+        };
+    }
+
+    function canStart() {
+        return MAX_ATTEMPTS === 0 || state.runs.length < MAX_ATTEMPTS;
+    }
+
+    function clearedTimer() {
+        if (timerId) { clearInterval(timerId); timerId = null; }
+    }
+
+    function fmtTime(ms) {
+        var s = Math.max(0, Math.ceil(ms / 1000));
+        var h = Math.floor(s / 3600);
+        var m = Math.floor((s % 3600) / 60);
+        var sec = s % 60;
+        function two(n) { return (n < 10 ? '0' : '') + n; }
+        return (h ? h + ':' : '') + two(m) + ':' + two(sec);
+    }
+
+    function fmtDate(ts) {
+        var d = new Date(ts);
+        if (isNaN(d.getTime())) return '';
+        function two(n) { return (n < 10 ? '0' : '') + n; }
+        return two(d.getHours()) + ':' + two(d.getMinutes()) + ' ' +
+            two(d.getDate()) + '/' + two(d.getMonth() + 1) + '/' + d.getFullYear();
+    }
+
+    // Hai nut nhay nhanh, dat co dinh o goc phai gan cuoi man hinh.
+    function jumpNav() {
+        return '<div class="jumpnav">' +
+            '<button type="button" data-scroll="top" aria-label="Lên đầu trang" title="Lên đầu trang">▲</button>' +
+            '<button type="button" data-scroll="bottom" aria-label="Xuống cuối trang" title="Xuống cuối trang">▼</button>' +
+        '</div>';
+    }
+
+    // Moi luot la mot <details> thu gon; bai lam chi duoc ve khi mo dung luot do.
+    function renderHistory(openLatest) {
+        if (!state.runs.length) return '';
+        var rows = state.runs.map(function (run, idx) {
+            var key = 'run' + idx;
+            var hasAnswers = CFG.showAnswers && run.answers && typeof run.answers === 'object';
+            var meta = [];
+            if (run.name) meta.push(esc(run.name));
+            if (run.studentClass) meta.push('Lớp ' + esc(run.studentClass));
+            if (run.timedOut) meta.push('Hết giờ');
+            if (typeof run.correct === 'number') meta.push('Đúng ' + run.correct + ' · Sai ' + run.wrong);
+            var body = '<div class="run-body">' +
+                (meta.length ? '<div class="run-meta">' + meta.join(' · ') + '</div>' : '') +
+                (hasAnswers
+                    ? reviewSlot(key, run.answers, orderOf(run), run.optOrder)
+                    : '<p class="note">' + (CFG.showAnswers ? 'Lượt này chỉ lưu điểm, không có chi tiết bài làm.' : 'Đáp án và chi tiết bài làm do giáo viên giữ.') + '</p>') +
+                '</div>';
+            return '<details class="run"' + (hasAnswers ? ' data-rev-key="' + key + '"' : '') +
+                (openLatest && idx === state.runs.length - 1 ? ' open' : '') + '>' +
+                '<summary>' +
+                    '<span class="run-no">Lần ' + (idx + 1) + '</span>' +
+                    '<span class="run-score">' + fmtNum(run.score) + '/' + fmtNum(run.maxScore) + ' điểm</span>' +
+                    '<span class="run-at">' + fmtDate(run.at) + '</span>' +
+                '</summary>' + body + '</details>';
+        }).reverse().join('');
+
+        return '<div class="card hist"><h2 class="hist-title">Lịch sử làm bài' +
+            '<span class="hist-count">' + state.runs.length + ' lượt</span></h2>' +
+            '<p class="note" style="margin-top:4px">Bấm vào một lượt để xem chi tiết bài làm.</p>' +
+            rows + '</div>';
+    }
+
+    // ===== Xem lai bai lam (dung chung cho lich su va ket qua) =====
+    // reviewState: key -> { answers, order, filter }
+    var reviewState = {};
+
+    var FILTERS = [
+        ['all', 'Tất cả'], ['ok', 'Đúng'], ['part', 'Đúng một phần'],
+        ['bad', 'Sai'], ['mute', 'Chưa trả lời']
+    ];
+
+    function orderOf(run) {
+        if (run && Array.isArray(run.order) && run.order.length === QS.length) return run.order;
+        var order = [];
+        for (var i = 0; i < QS.length; i++) order.push(i);
+        return order;
+    }
+
+    function reviewSlot(key, answers, order, optOrder) {
+        reviewState[key] = {
+            answers: answers || {},
+            order: order,
+            optOrder: optOrder || null,
+            filter: reviewState[key] ? reviewState[key].filter : 'all'
+        };
+        return '<div class="rev-slot" data-rev="' + key + '"></div>';
+    }
+
+    function reviewItem(q, qi, pos, a, info, source) {
+        return '<div class="rev-item" data-pos="' + pos + '">' +
+            '<div class="rev-top"><span class="qnum">Câu ' + (pos + 1) + '</span>' +
+                '<span class="badge ' + info.cls + '">' + info.text + '</span></div>' +
+            '<div class="q-text">' + q.question + '</div>' +
+            reviewOptions(q, a, qi, source) +
+        '</div>';
+    }
+
+    function fillReview(key) {
+        var st = reviewState[key];
+        var slot = st ? document.querySelector('[data-rev="' + key + '"]') : null;
+        if (!slot) return;
+
+        var counts = { all: 0, ok: 0, part: 0, bad: 0, mute: 0 };
+        var cells = [];
+        var rows = [];
+        st.order.forEach(function (qi, pos) {
+            var q = QS[qi];
+            if (!q) return;
+            var a = st.answers[qi];
+            var info = statusInfo(q, a);
+            counts.all++;
+            counts[info.cls]++;
+            cells.push('<button type="button" class="cell ' + info.cls + '" data-jump="' + key + '|' + pos + '"' +
+                ' title="Câu ' + (pos + 1) + ': ' + info.text + '"' +
+                ' aria-label="Câu ' + (pos + 1) + ': ' + info.text + '">' + (pos + 1) + '</button>');
+            if (st.filter === 'all' || st.filter === info.cls) rows.push(reviewItem(q, qi, pos, a, info, st));
+        });
+
+        var tabs = FILTERS.map(function (f) {
+            return '<button type="button" class="rev-tab' + (st.filter === f[0] ? ' on' : '') + '"' +
+                ' data-rev-key="' + key + '" data-rev-filter="' + f[0] + '">' +
+                f[1] + ' <span>' + counts[f[0]] + '</span></button>';
+        }).join('');
+
+        slot.innerHTML =
+            '<h2 class="rev-title">Xem lại bài làm</h2>' +
+            '<div class="rev-grid">' + cells.join('') + '</div>' +
+            '<div class="note">Xanh: đúng · Vàng: đúng một phần · Đỏ: sai · Xám: chưa trả lời. Bấm số câu để xem chi tiết.</div>' +
+            '<div class="rev-filter" role="group" aria-label="Lọc câu theo kết quả">' + tabs + '</div>' +
+            (rows.length ? rows.join('') : '<p class="note">Không có câu nào trong nhóm này.</p>');
+    }
+
+    // Bam so cau trong bang dap an -> nhay toi dung cau do trong bai lam.
+    function jumpTo(spec) {
+        var cut = spec.lastIndexOf('|');
+        var key = spec.slice(0, cut);
+        var pos = spec.slice(cut + 1);
+        var st = reviewState[key];
+        if (!st) return;
+        st.filter = 'all';
+        fillReview(key);
+        var el = document.querySelector('[data-rev="' + key + '"] .rev-item[data-pos="' + pos + '"]');
+        if (!el) return;
+        el.scrollIntoView({ block: 'center' });
+        el.classList.add('hit');
+        setTimeout(function () { el.classList.remove('hit'); }, 2000);
+    }
+
+    // Mo luot nao moi ve bai lam cua luot do (khong dung san HTML cho tat ca).
+    function wireReviews() {
+        var list = document.querySelectorAll('details.run[data-rev-key]');
+        for (var i = 0; i < list.length; i++) {
+            (function (d) {
+                var key = d.getAttribute('data-rev-key');
+                if (d.open) fillReview(key);
+                d.ontoggle = function () { if (d.open) fillReview(key); };
+            })(list[i]);
+        }
+    }
+
+
+    function renderStart() {
+        clearedTimer();
+        var used = state.runs.length;
+        var blocked = !canStart();
+        var modeText = CFG.mode === 'practice' ? 'Ôn tập' : 'Thi';
+        var rules = [];
+        if (CFG.mode === 'practice') {
+            rules.push(MAX_ATTEMPTS > 0 ? 'Tối đa ' + MAX_ATTEMPTS + ' lượt làm bài.' : 'Được làm lại không giới hạn số lần.');
+        } else {
+            rules.push('Chỉ làm một lần. Nộp bài xong không làm lại.');
+        }
+        if (CFG.mode === 'exam' && CFG.minutes > 0) {
+            rules.push('Thời gian làm bài ' + CFG.minutes + ' phút; hết giờ hệ thống tự nộp.');
+        }
+        if (CFG.shuffle) rules.push('Thứ tự câu hỏi được xáo trộn ở mỗi lượt làm.');
+        if (CFG.instant) rules.push('Chọn đáp án xong sẽ biết ngay câu đó đúng hay sai.');
+        if (CFG.lockdown) rules.push('Chống gian lận: tự bật toàn màn hình, không copy được nội dung, chặn phím tắt.');
+        rules.push(CFG.showAnswers ? 'Sau khi nộp, xem được đáp án đúng và bài làm của mình.' : 'Sau khi nộp, chỉ xem điểm; đáp án do giáo viên giữ.');
+
+        app.innerHTML =
+            '<div class="card start">' +
+                '<div class="kicker">Bài kiểm tra ' + (CFG.mode === 'practice' ? 'ôn tập' : 'trực tuyến (offline)') + '</div>' +
+                '<h1 class="title">' + esc(DATA.title) + '</h1>' +
+                '<div class="meta">' +
+                    '<span class="chip">' + QS.length + ' câu</span>' +
+                    '<span class="chip">' + fmtNum(QS.reduce(function (s, q) { return s + pointsOf(q); }, 0)) + ' điểm</span>' +
+                    '<span class="chip">' + modeText + '</span>' +
+                    (CFG.mode === 'exam' && CFG.minutes > 0 ? '<span class="chip">' + CFG.minutes + ' phút</span>' : '') +
+                    (CFG.mode === 'practice' && MAX_ATTEMPTS > 0 ? '<span class="chip">' + used + '/' + MAX_ATTEMPTS + ' lượt đã làm</span>' : '') +
+                '</div>' +
+                '<div class="panel">' +
+                    '<label class="field">Họ và tên' +
+                        '<input id="studentName" class="input" maxlength="80" autocomplete="off" placeholder="Nhập họ tên để hiện trên kết quả" value="' + esc(state.name || '') + '" required>' +
+                    '</label>' +
+                    '<label class="field">Lớp' +
+                        '<select id="studentClass" class="input" autocomplete="off" required></select>' +
+                        '<input id="studentClassOther" class="input" maxlength="20" autocomplete="off" placeholder="Nhập lớp khác, ví dụ: 12A1" aria-label="Nhập lớp khác" hidden>' +
+                    '</label>' +
+                    '</div>' +
+                    '<div id="studentError" class="warnbox" role="alert" hidden></div>' +
+                '<div class="note"><b>Thể lệ</b><br>' + rules.map(function (r) { return '• ' + r; }).join('<br>') + '</div>' +
+                (blocked ? '<div class="warnbox">Bạn đã dùng hết ' + MAX_ATTEMPTS + ' lượt làm bài của đề này.</div>' : '') +
+                '<button id="startBtn" class="btn primary block" ' + (blocked ? 'disabled' : '') + '>' +
+                    (blocked ? 'Đã hết lượt' : 'Bắt đầu làm bài') +
+                '</button>' +
+            '</div>' +
+            renderHistory(false) +
+            jumpNav();
+        wireReviews();
+        var classSelectEl = document.getElementById('studentClass');
+        var classOtherSelectEl = document.getElementById('studentClassOther');
+        if (window.ExamClassOptions && typeof window.ExamClassOptions.setup === 'function') {
+            window.ExamClassOptions.setup(classSelectEl, classOtherSelectEl, state.studentClass || '');
+        }
+
+        var btn = document.getElementById('startBtn');
+        if (btn && !blocked) btn.onclick = function () {
+            var nameEl = document.getElementById('studentName');
+            var classEl = document.getElementById('studentClass');
+            var classOtherEl = document.getElementById('studentClassOther');
+            var name = nameEl ? nameEl.value.trim() : '';
+            var className = window.ExamClassOptions && typeof window.ExamClassOptions.read === 'function'
+                ? window.ExamClassOptions.read(classEl, classOtherEl)
+                : (classEl ? classEl.value.trim() : '');
+            var errorEl = document.getElementById('studentError');
+            if (!name || !className) {
+                if (errorEl) {
+                    errorEl.textContent = (!name && !className)
+                        ? 'Vui lòng nhập họ tên và lớp trước khi bắt đầu.'
+                        : (!name ? 'Vui lòng nhập họ tên trước khi bắt đầu.' : 'Vui lòng nhập lớp trước khi bắt đầu.');
+                    errorEl.hidden = false;
+                }
+                if (!name && nameEl) nameEl.focus();
+                else if (window.ExamClassOptions && typeof window.ExamClassOptions.focus === 'function') window.ExamClassOptions.focus(classEl, classOtherEl);
+                else if (classEl) classEl.focus();
+                return;
+            }
+            if (errorEl) { errorEl.hidden = true; errorEl.textContent = ''; }
+            state.name = name;
+            state.studentClass = className;
+            state.last = null;
+            state.current = {
+                startedAt: Date.now(),
+                name: name,
+                studentClass: className,
+                answers: {},
+                order: buildOrder(QS.length, CFG.shuffle),
+                optOrder: newOptionOrder(),
+                deadline: (CFG.mode === 'exam' && CFG.minutes > 0) ? Date.now() + CFG.minutes * 60000 : null
+            };
+            writeState();
+            showQuiz();
+        };
+        window.scrollTo(0, 0);
+    }
+
+    // qi = chi so goc cua cau (khoa dap an), pos = vi tri hien thi trong luot lam.
+    function renderQuestion(q, qi, pos) {
+        var a = state.current && state.current.answers ? state.current.answers[qi] : undefined;
+        var body = '';
+
+        if (q.type === 'single') {
+            body = '<div class="opts">' + optionOrderOf(qi, state.current).map(function (oi, at) {
+                return '<label class="opt"><input type="radio" data-role="single" data-qi="' + qi + '" data-oi="' + oi + '" name="s_' + qi + '" value="' + oi + '" ' + (a === oi ? 'checked' : '') + '>' +
+                    '<span class="letter">' + letter(at) + '.</span><span class="txt">' + q.options[oi] + '</span></label>';
+            }).join('') + '</div>';
+        } else if (q.type === 'multi') {
+            var picked = Array.isArray(a) ? a : [];
+            body = '<div class="opts">' + optionOrderOf(qi, state.current).map(function (oi, at) {
+                return '<label class="opt"><input type="checkbox" data-role="multi" data-qi="' + qi + '" data-oi="' + oi + '" ' + (picked.indexOf(oi) >= 0 ? 'checked' : '') + '>' +
+                    '<span class="letter">' + letter(at) + '.</span><span class="txt">' + q.options[oi] + '</span></label>';
+            }).join('') + '</div>';
+        } else if (q.type === 'truefalse') {
+            var tf = Array.isArray(a) ? a : [];
+            body = q.options.map(function (o, oi) {
+                var v = tf[oi];
+                var name = 'tf_' + qi + '_' + oi;
+                var y = 'abcd'.charAt(oi);
+                return '<div class="tf"><div class="tf-text"><b>' + y + ')</b> ' + o + '</div>' +
+                    '<div class="tf-choice" role="group" aria-label="Ý ' + y + '">' +
+                        '<label><input type="radio" data-role="tf" data-qi="' + qi + '" data-oi="' + oi + '" name="' + name + '" value="true" aria-label="Ý ' + y + ': Đúng" ' + (v === true ? 'checked' : '') + '><span>Đúng</span></label>' +
+                        '<label><input type="radio" data-role="tf" data-qi="' + qi + '" data-oi="' + oi + '" name="' + name + '" value="false" aria-label="Ý ' + y + ': Sai" ' + (v === false ? 'checked' : '') + '><span>Sai</span></label>' +
+                    '</div></div>';
+            }).join('');
+        } else {
+            body = '<input type="text" class="short" inputmode="decimal" enterkeyhint="done" autocomplete="off" autocapitalize="off" spellcheck="false" ' +
+                'data-role="short" data-qi="' + qi + '" aria-label="Trả lời ngắn cho câu ' + (pos + 1) + '" ' +
+                'value="' + esc(a || '') + '" placeholder="Nhập đáp án (số nguyên hoặc số thập phân)">' +
+                '<div class="short-hint">Chỉ nhập số, dùng dấu phẩy hoặc dấu chấm cho phần thập phân.</div>';
+        }
+
+        return '<section class="card q" id="q' + qi + '">' +
+            '<div class="qhead"><span class="qnum">Câu ' + (pos + 1) + '</span>' +
+                '<span class="qpts">' + fmtNum(pointsOf(q)) + ' điểm</span></div>' +
+            '<div class="q-text">' + q.question + '</div>' + body +
+            (CFG.instant ? '<div class="fb" id="fb' + qi + '"></div>' : '') +
+        '</section>';
+    }
+
+    function showQuiz() {
+        if (!state.current) { renderStart(); return; }
+        clearedTimer();
+        var order = orderOf(state.current);
+        var nameLine = state.current.name ? ' · ' + esc(state.current.name) : '';
+        var timer = (CFG.mode === 'exam' && CFG.minutes > 0) ? '<div class="timer" id="timer">--:--</div>' : '';
+        app.innerHTML =
+            '<div class="quizhead"><div><div class="kicker">' + (CFG.mode === 'practice' ? 'Ôn tập' : 'Thi') + nameLine + '</div>' +
+                '<h1>' + esc(DATA.title) + '</h1></div>' + timer + '</div>' +
+            '<div class="progress"><i id="progBar"></i></div>' +
+            '<div class="progressmeta"><span id="progText">Đã trả lời 0/' + QS.length + ' câu</span><span>' +
+                (CFG.mode === 'practice' ? 'Làm lại được' : 'Chỉ một lượt') + '</span></div>' +
+            order.map(function (qi, pos) { return renderQuestion(QS[qi], qi, pos); }).join('') +
+            '<div class="bottombar"><span class="count" id="botText">0/' + QS.length + ' câu</span>' +
+                '<button class="btn submit" id="submitBtn">Nộp bài</button></div>' +
+            '<div class="ask" id="ask" hidden>' +
+                '<div class="ask-box" role="dialog" aria-modal="true" aria-labelledby="askMsg">' +
+                    '<p id="askMsg"></p>' +
+                    '<div class="ask-actions">' +
+                        '<button type="button" class="btn ghost" id="askCancel">Làm tiếp</button>' +
+                        '<button type="button" class="btn submit" id="askOk">Nộp bài</button>' +
+                    '</div>' +
+                '</div>' +
+            '</div>';
+
+        document.getElementById('submitBtn').onclick = function () { submit(false); };
+        document.getElementById('askCancel').onclick = function () { document.getElementById('ask').hidden = true; };
+        document.getElementById('askOk').onclick = function () {
+            document.getElementById('ask').hidden = true;
+            doSubmit(false);
+        };
+        updateProgress();
+        if (CFG.instant) order.forEach(function (qi) { updateFeedback(qi); });
+        startTimer();
+        window.scrollTo(0, 0);
+    }
+
+    function updateProgress() {
+        if (!state.current) return;
+        var done = 0;
+        QS.forEach(function (q, i) {
+            if (isComplete(q, state.current.answers[i])) done++;
+        });
+        var bar = document.getElementById('progBar');
+        var text = document.getElementById('progText');
+        var bot = document.getElementById('botText');
+        var pct = QS.length ? Math.round(done / QS.length * 100) : 0;
+        if (bar) bar.style.transform = 'scaleX(' + (pct / 100) + ')';
+        if (text) text.textContent = 'Đã trả lời ' + done + '/' + QS.length + ' câu';
+        if (bot) bot.textContent = done + '/' + QS.length + ' câu';
+    }
+
+    function onAnswer(e) {
+        if (!state.current) return;
+        var t = e.target;
+        var role = t.getAttribute && t.getAttribute('data-role');
+        if (!role) return;
+        var qi = parseInt(t.getAttribute('data-qi'), 10);
+        if (!(qi >= 0 && qi < QS.length)) return;
+        var oi = parseInt(t.getAttribute('data-oi'), 10);
+        var answers = state.current.answers;
+
+        if (role === 'single') {
+            answers[qi] = oi;
+        } else if (role === 'multi') {
+            var list = Array.isArray(answers[qi]) ? answers[qi].slice() : [];
+            if (t.checked) { if (list.indexOf(oi) < 0) list.push(oi); }
+            else list = list.filter(function (x) { return x !== oi; });
+            list.sort(function (a, b) { return a - b; });
+            answers[qi] = list;
+        } else if (role === 'tf') {
+            var tf = Array.isArray(answers[qi]) ? answers[qi].slice() : [];
+            var need = (QS[qi].options || []).length;
+            while (tf.length < need) tf.push(null);
+            tf[oi] = t.value === 'true';
+            answers[qi] = tf;
+        } else if (role === 'short') {
+            answers[qi] = t.value;
+        } else {
+            return;
+        }
+        writeState();
+        updateProgress();
+        updateFeedback(qi);
+    }
+
+    function startTimer() {
+        clearedTimer();
+        if (CFG.mode !== 'exam' || !CFG.minutes || !state.current) return;
+        tick();
+        timerId = setInterval(tick, 1000);
+
+        function tick() {
+            if (!state.current) { clearedTimer(); return; }
+            var left = state.current.deadline - Date.now();
+            var el = document.getElementById('timer');
+            if (left <= 0) { clearedTimer(); submit(true); return; }
+            if (el) {
+                el.textContent = fmtTime(left);
+                el.className = 'timer' + (left < 60000 ? ' low' : '');
+            }
+        }
+    }
+
+    // Hoi lai bang hop thoai TRONG TRANG: window.confirm bi chan o mot so
+    // trinh duyet di dong (Safari iOS mo file trong app/iframe) nen bam "Nop bai"
+    // khong lam gi ca. (shortcut: khong dung confirm/prompt o bat ky dau.)
+    function submit(auto) {
+        if (!state.current) return;
+        if (auto) { doSubmit(true); return; }
+        var order = orderOf(state.current);
+        var missing = [];
+        order.forEach(function (qi, pos) {
+            if (!isComplete(QS[qi], state.current.answers[qi])) missing.push(pos + 1);
+        });
+        var msg;
+        if (missing.length) {
+            var sample = missing.slice(0, 12).join(', ') + (missing.length > 12 ? '…' : '');
+            msg = 'Còn ' + missing.length + ' câu chưa trả lời (câu ' + sample + ').<br>Vẫn nộp bài?';
+        } else {
+            msg = 'Nộp bài? Sau khi nộp sẽ không sửa được nữa.';
+        }
+        var box = document.getElementById('ask');
+        if (!box) { doSubmit(false); return; }
+        document.getElementById('askMsg').innerHTML = msg;
+        box.hidden = false;
+    }
+
+    function doSubmit(auto) {
+        if (!state.current) return;
+        var order = orderOf(state.current);
+        clearedTimer();
+        var answers = state.current.answers;
+        var res = computeResult(answers);
+        var last = {
+            answers: answers,
+            at: Date.now(),
+            name: state.current.name || '',
+            studentClass: state.current.studentClass || state.studentClass || '',
+            timedOut: !!auto,
+            score: res.score,
+            maxScore: res.maxScore
+        };
+        state.last = last;
+        state.runs.push({
+            at: last.at, name: last.name, score: res.score, maxScore: res.maxScore,
+            studentClass: last.studentClass || '',
+            correct: res.correct, partial: res.partial, wrong: res.wrong,
+            unanswered: res.unanswered, total: QS.length, timedOut: last.timedOut,
+            order: order, optOrder: state.current.optOrder || null, answers: answers
+        });
+        // shortcut: chi giu bai lam 30 luot gan nhat de localStorage khong phinh.
+        if (state.runs.length > 30) {
+            delete state.runs[state.runs.length - 31].answers;
+            delete state.runs[state.runs.length - 31].optOrder;
+        }
+        var submitDuration = state.current.startedAt
+            ? Math.max(0, Math.round((Date.now() - state.current.startedAt) / 1000))
+            : 0;
+        if (window.ExamResultQueue && typeof window.ExamResultQueue.enqueue === 'function') {
+            try {
+                window.ExamResultQueue.enqueue({
+                    examId: DATA.id,
+                    studentName: last.name || '',
+                    studentClass: state.current.studentClass || state.studentClass || '',
+                    answers: answers,
+                    durationSeconds: submitDuration,
+                    timedOut: last.timedOut
+                });
+            } catch (error) {}
+        }
+        state.current = null;
+        writeState();
+        renderResult(last);
+    }
+
+    function statusInfo(q, a) {
+        var ratio = scoreQuestion(q, a);
+        if (ratio === 1) return { cls: 'ok', text: 'Đúng' };
+        if (!hasAnyAnswer(q, a)) return { cls: 'mute', text: 'Chưa trả lời' };
+        if (ratio > 0) return { cls: 'part', text: 'Đúng một phần' };
+        return { cls: 'bad', text: 'Sai' };
+    }
+
+    // Dap an dung dang chu de hien ngay sau khi chon (chi khi giao vien cho xem dap an).
+    // Chu cai phai theo VI TRI HIEN THI cua luot lam, khong phai chi so goc.
+    function correctText(q, qi) {
+        var order = optionOrderOf(qi, state.current);
+        if (q.type === 'single') {
+            var at = order.indexOf(q.correct);
+            return at >= 0 && q.options[q.correct] ? letter(at) + '. ' + q.options[q.correct] : '';
+        }
+        if (q.type === 'multi') return displayLetters(q.correctList, order);
+        if (q.type === 'truefalse') {
+            return (q.correctTF || []).map(function (v, i) {
+                return 'abcd'.charAt(i) + ') ' + (v ? 'Đúng' : 'Sai');
+            }).join(' · ');
+        }
+        return esc(q.correctAnswer);
+    }
+
+    function updateFeedback(qi) {
+        var box = document.getElementById('fb' + qi);
+        if (!box || !state.current || !QS[qi]) return;
+        var q = QS[qi];
+        var a = state.current.answers[qi];
+        var info = statusInfo(q, a);
+        if (info.cls === 'mute') { box.innerHTML = ''; return; }
+        var mark = info.cls === 'ok' ? '✔ ' : (info.cls === 'part' ? '◐ ' : '✘ ');
+        box.className = 'fb ' + info.cls;
+        box.innerHTML = mark + info.text +
+            (CFG.showAnswers ? ' · Đáp án: <b>' + correctText(q, qi) + '</b>' : '');
+    }
+
+    function reviewOptions(q, a, qi, source) {
+        var order = optionOrderOf(qi, source);
+        if (q.type === 'single') {
+            return '<div class="opts">' + order.map(function (oi, at) {
+                var cls = '';
+                if (oi === q.correct) cls += ' is-correct';
+                if (a === oi && oi !== q.correct) cls += ' is-wrong';
+                return '<div class="rev-opt' + cls + '"><span class="letter">' + letter(at) + '.</span><span class="txt">' + q.options[oi] + '</span>' +
+                    (oi === q.correct ? '<span class="tag ok">Đáp án</span>' : '') +
+                    (a === oi ? '<span class="tag pick">Bạn chọn</span>' : '') + '</div>';
+            }).join('') + '</div>';
+        }
+        if (q.type === 'multi') {
+            var picked = Array.isArray(a) ? a : [];
+            var right = q.correctList || [];
+            return '<div class="opts">' + order.map(function (oi, at) {
+                var isRight = right.indexOf(oi) >= 0;
+                var isPicked = picked.indexOf(oi) >= 0;
+                var cls = isRight ? ' is-correct' : (isPicked ? ' is-wrong' : '');
+                return '<div class="rev-opt' + cls + '"><span class="letter">' + letter(at) + '.</span><span class="txt">' + q.options[oi] + '</span>' +
+                    (isRight ? '<span class="tag ok">Đáp án</span>' : '') +
+                    (isPicked ? '<span class="tag pick">Bạn chọn</span>' : '') + '</div>';
+            }).join('') + '</div>' +
+            '<div class="answerline">Đáp án: <b>' + (displayLetters(right, order) || '—') + '</b> · Bạn chọn: <b>' + (displayLetters(picked, order) || '—') + '</b></div>';
+        }
+        if (q.type === 'truefalse') {
+            var tf = Array.isArray(a) ? a : [];
+            return '<div class="opts">' + (q.options || []).map(function (o, oi) {
+                var rightV = (q.correctTF || [])[oi];
+                var pick = tf[oi];
+                var isRight = pick === rightV;
+                var cls = isRight ? ' is-correct' : (pick === null || pick === undefined ? '' : ' is-wrong');
+                var mark = (pick === null || pick === undefined) ? '' : (isRight ? '✔ ' : '✘ ');
+                return '<div class="rev-opt' + cls + '"><span class="txt"><b>' + 'abcd'.charAt(oi) + ')</b> ' + o + '</span>' +
+                    '<span class="tag ok">Đáp án: ' + (rightV ? 'Đúng' : 'Sai') + '</span>' +
+                    '<span class="tag ' + (pick === null || pick === undefined ? '' : (isRight ? 'ok' : 'bad')) + '">' + mark + 'Bạn chọn: ' + (pick === true ? 'Đúng' : pick === false ? 'Sai' : '—') + '</span></div>';
+            }).join('') + '</div>';
+        }
+        var yours = String(a == null ? '' : a).trim();
+        return '<div class="answerline">Đáp án: <b>' + esc(q.correctAnswer) + '</b> · Bạn trả lời: <b>' +
+            (yours ? esc(yours) : '—') + '</b></div>';
+    }
+
+    function renderResult(last) {
+        clearedTimer();
+        var res = computeResult(last.answers);
+        var pct = res.maxScore > 0 ? Math.round(res.score / res.maxScore * 100) : 0;
+        var msg;
+        if (CFG.mode === 'exam') {
+            msg = last.timedOut
+                ? 'Hết giờ làm bài. Điểm đã được ghi nhận trên máy này.'
+                : 'Đã nộp bài. Điểm đã được ghi nhận trên máy này.';
+        } else if (pct === 100) msg = 'Hoàn hảo! Bạn đã làm đúng toàn bộ bài.';
+        else if (pct >= 80) msg = 'Rất tốt! Chỉ còn vài chỗ cần xem lại.';
+        else if (pct >= 50) msg = 'Khá ổn. Hãy xem lại những câu còn sai để chắc kiến thức.';
+        else msg = 'Đừng lo — xem lại đáp án và thử làm lại để tiến bộ.';
+
+        var runText = '';
+        if (CFG.mode === 'practice' && MAX_ATTEMPTS > 0) {
+            runText = 'Lượt ' + state.runs.length + '/' + MAX_ATTEMPTS;
+        }
+
+        var actions = '';
+        if (canStart()) {
+            actions += '<button class="btn primary" id="retryBtn">Làm lại</button>';
+        }
+        actions += '<button class="btn ghost" id="homeBtn">Về trang đầu</button>';
+
+        app.innerHTML =
+            '<div class="card result">' +
+                '<div class="kicker">Kết quả ' + (CFG.mode === 'practice' ? 'ôn tập' : 'bài thi') + (runText ? ' · ' + esc(runText) : '') + '</div>' +
+                '<h1 class="title">' + esc(DATA.title) + '</h1>' +
+                (last.name ? '<div class="note">Học sinh: <b>' + esc(last.name) + '</b></div>' : '') +
+                (last.studentClass ? '<div class="note">Lớp: <b>' + esc(last.studentClass) + '</b></div>' : '') +
+                (last.timedOut ? '<div class="warnbox">Hết giờ — bài đã được tự động nộp.</div>' : '') +
+                '<div class="scoreline">' +
+                    '<div class="bigscore">' + fmtNum(res.score) + ' <small>/ ' + fmtNum(res.maxScore) + ' điểm</small></div>' +
+                    '<div class="stats">' +
+                        '<span class="stat">' + pct + '%</span>' +
+                        '<span class="stat ok">Đúng ' + res.correct + '</span>' +
+                        (res.partial ? '<span class="stat warn">Đúng một phần ' + res.partial + '</span>' : '') +
+                        '<span class="stat bad">Sai ' + res.wrong + '</span>' +
+                        '<span class="stat">Chưa trả lời ' + res.unanswered + '</span>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="note">' + msg + '</div>' +
+                '<div class="note" style="margin-top:10px;">Chụp màn hình kết quả này để gửi giáo viên (nếu được yêu cầu).</div>' +
+                '<div class="result-actions">' + actions + '</div>' +
+            '</div>' +
+            renderHistory(true) +
+            jumpNav();
+        wireReviews();
+
+        var retry = document.getElementById('retryBtn');
+        if (retry) retry.onclick = function () {
+            if (!canStart()) { renderStart(); return; }
+            state.last = null;
+            state.current = {
+                startedAt: Date.now(),
+                name: state.name || last.name || '',
+                studentClass: state.studentClass || last.studentClass || '',
+                answers: {},
+                order: buildOrder(QS.length, CFG.shuffle),
+                optOrder: newOptionOrder(),
+                deadline: (CFG.mode === 'exam' && CFG.minutes > 0) ? Date.now() + CFG.minutes * 60000 : null
+            };
+            writeState();
+            showQuiz();
+        };
+        var home = document.getElementById('homeBtn');
+        if (home) home.onclick = renderStart;
+        window.scrollTo(0, 0);
+    }
+
+    app.addEventListener('change', onAnswer);
+    app.addEventListener('input', onAnswer);
+
+    // Bam so cau trong bang dap an -> nhay toi cau do; bam bo loc -> chi ve lai phan xem lai.
+    app.addEventListener('click', function (e) {
+        var el = e.target;
+        var nav = el && el.closest ? el.closest('[data-scroll]') : null;
+        if (nav) {
+            window.scrollTo(0, nav.getAttribute('data-scroll') === 'top' ? 0 : document.documentElement.scrollHeight);
+            return;
+        }
+        var jump = el && el.closest ? el.closest('[data-jump]') : null;
+        if (jump) { jumpTo(jump.getAttribute('data-jump')); return; }
+        var btn = el && el.closest ? el.closest('[data-rev-filter]') : null;
+        if (!btn) return;
+        var key = btn.getAttribute('data-rev-key');
+        if (!reviewState[key]) return;
+        reviewState[key].filter = btn.getAttribute('data-rev-filter');
+        fillReview(key);
+    });
+
+    // Chong gian lan: toan man hinh, chan copy va phim tat (tat duoc khi xuat file).
+    var BLOCK_KEYS = ['c', 'x', 'a', 's', 'p', 'u', 'f'];
+    function enterFullscreen() {
+        var el = document.documentElement;
+        try {
+            if (!document.fullscreenElement && el.requestFullscreen) {
+                var p = el.requestFullscreen();
+                if (p && p.catch) p.catch(function () {});
+            }
+        } catch (e) {}
+    }
+    if (CFG.lockdown) {
+        document.body.classList.add('locked');
+        ['copy', 'cut', 'contextmenu', 'dragstart'].forEach(function (name) {
+            document.addEventListener(name, function (e) { e.preventDefault(); });
+        });
+        document.addEventListener('keydown', function (e) {
+            var k = (e.key || '').toLowerCase();
+            if (k === 'f12') { e.preventDefault(); return; }
+            if (!(e.ctrlKey || e.metaKey)) return;
+            if (BLOCK_KEYS.indexOf(k) >= 0 || (e.shiftKey && ['i', 'j', 'c'].indexOf(k) >= 0)) e.preventDefault();
+        });
+        // Trinh duyet chi cho vao toan man hinh tu mot cu dong cua nguoi dung.
+        document.addEventListener('click', enterFullscreen);
+        enterFullscreen();
+    }
+
+    // Khoi dong: dang lam -> tiep tuc; da nop -> xem ket qua; chua lam -> trang dau.
+    if (state.current) {
+        if (state.current.deadline && Date.now() >= state.current.deadline) {
+            submit(true);
+        } else {
+            showQuiz();
+        }
+    } else if (state.last) {
+        renderResult(state.last);
+    } else {
+        renderStart();
+    }
+})(function buildOrder(count, shuffle, rng) {
+    var order = [];
+    for (var i = 0; i < count; i++) order.push(i);
+    if (!shuffle) return order;
+    rng = rng || Math.random;
+    for (var j = order.length - 1; j > 0; j--) {
+        var k = Math.floor(rng() * (j + 1));
+        var tmp = order[j];
+        order[j] = order[k];
+        order[k] = tmp;
+    }
+    return order;
+});</script>
+<script>
+(function () {
+  var status = document.getElementById('offline-status');
+  function setStatus(message, state) {
+    if (!status) return;
+    status.textContent = message;
+    status.setAttribute('data-state', state || 'limited');
+  }
+  function onlineMessage() {
+    if (!navigator.onLine) {
+      setStatus('Bạn đang ngoại tuyến. Nếu trang đã được lưu trước đó, bạn vẫn có thể làm bài; lịch sử được lưu trên thiết bị này.', 'ready');
+    }
+  }
+  window.addEventListener('online', function () {
+    setStatus('Đã có kết nối mạng. Bài làm và lịch sử vẫn được lưu trên thiết bị này.', 'ready');
+  });
+  window.addEventListener('offline', onlineMessage);
+  if (!('serviceWorker' in navigator)) {
+    setStatus('Trình duyệt này không hỗ trợ lưu bài để dùng ngoại tuyến. Hãy mở bằng Safari hoặc Chrome.', 'limited');
+    return;
+  }
+  if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+    setStatus('Cần mở bài thi bằng đường link HTTPS để bật chế độ ngoại tuyến.', 'limited');
+    return;
+  }
+  navigator.serviceWorker.register('../../sw.js', { scope: '../../' })
+    .then(function (registration) {
+      if (registration.active || navigator.serviceWorker.controller) {
+        setStatus('Chế độ ngoại tuyến đã sẵn sàng. Hãy mở trang này online một lần trước khi ngắt mạng.', 'ready');
+      } else {
+        setStatus('Đang lưu bản dùng ngoại tuyến. Giữ trang mở thêm vài giây, rồi tải lại một lần.', 'limited');
+      }
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        setStatus('Chế độ ngoại tuyến đã sẵn sàng. Bạn có thể mở lại bài thi khi mất mạng.', 'ready');
+      });
+      if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+    })
+    .catch(function () {
+      setStatus('Chưa bật được chế độ ngoại tuyến trong trình duyệt này. Hãy mở link bằng Safari hoặc Chrome.', 'limited');
+    });
+  onlineMessage();
+})();
+</script>
+</body>
+</html>

@@ -16,6 +16,19 @@ một file HTML độc lập, giữ nguyên câu hỏi, cách chấm và giao di
   nộp xong là giáo viên thấy đủ mà không phải bấm tải lại.
 - Giáo viên có thể xóa kết quả ngay trên trang quản trị; bản ghi được chép
   sang `submissions_archive` trước khi xóa nên hoàn tác được.
+- **Ngân hàng câu sai + ôn tập** (`review.html`): sau khi nộp bài, câu sai được
+  tự động lưu theo hồ sơ học sinh (snapshot nội dung, đáp án đúng, câu đã chọn,
+  số lần sai, lịch sử làm, lịch SM-2). Học sinh lọc/sắp xếp theo môn/đề/trạng
+  thái, ôn thủ công hoặc ôn theo lịch **Again / Hard / Good**; câu trả lời ôn
+  tập lưu ngoại tuyến trong IndexedDB và tự đồng bộ khi có mạng.
+- Định danh học sinh không cần tài khoản: trình duyệt tạo token ngẫu nhiên theo
+  cặp (họ tên, lớp), server chỉ lưu **SHA-256** của token. Dữ liệu được cách ly
+  theo token; dùng chung thiết bị/trình duyệt có thể mở được hồ sơ đã lưu (xem
+  giới hạn ở mục API).
+- **Danh sách lớp dùng chung**: `assets/js/class-options.js` là nơi duy nhất sửa
+  danh sách lớp cho cả trang làm bài và `review.html`. Ô chọn lớp luôn có mục
+  **“Khác, nhập tay”** để nhập lớp ngoài danh sách; lớp lạ và hồ sơ cũ vẫn được
+  giữ nguyên, khớp qua chuẩn hóa.
 - Không dùng R2, Supabase, Firebase, VPS, database ngoài hay Worker riêng.
 - Điểm do **máy chủ chấm lại** từ bộ đáp án chuẩn; điểm do trình duyệt gửi lên
   bị bỏ qua.
@@ -36,6 +49,7 @@ repository/                        # mở thư mục chỉ thấy 2 mục: Start
 │
 │   --- các file web dưới đây vẫn ở gốc repo nhưng bị ẨN (xem ghi chú cuối) ---
 ├── index.html                     # Trang chủ thư viện
+├── review.html                    # Ngân hàng câu sai + ôn thủ công/SRS
 ├── teacher.html                   # Trang kết quả cho giáo viên
 ├── manifest.webmanifest           # Manifest PWA dùng chung
 ├── sw.js                          # Service Worker ở GỐC (scope toàn site)
@@ -51,11 +65,14 @@ repository/                        # mở thư mục chỉ thấy 2 mục: Start
 ├── assets/
 │   ├── css/
 │   │   ├── library.css            # CSS trang chủ
+│   │   ├── review.css             # CSS trang ngân hàng câu sai
 │   │   └── teacher.css            # CSS trang giáo viên
 │   ├── js/
 │   │   ├── catalog.js             # Danh mục đề — nơi cần sửa khi thêm đề
 │   │   ├── library.js             # Tìm kiếm, lọc, đăng ký PWA
-│   │   ├── result-queue.js        # Hàng đợi IndexedDB + đồng bộ kết quả
+│   │   ├── class-options.js       # Danh sách lớp dùng chung (dropdown + Khác, nhập tay)
+│   │   ├── result-queue.js        # Hàng đợi IndexedDB + hồ sơ học sinh + đồng bộ
+│   │   ├── review.js              # Ngân hàng câu sai, ôn thủ công/SRS, outbox
 │   │   └── teacher.js             # Đăng nhập, bảng kết quả, xuất CSV
 │   └── icons/
 │
@@ -65,6 +82,10 @@ repository/                        # mở thư mục chỉ thấy 2 mục: Start
 │   │   ├── auth.js                 # PBKDF2 + cookie HMAC HttpOnly
 │   │   ├── scoring.js              # Chấm điểm phía máy chủ
 │   │   ├── exam-data.js            # Bộ đáp án chuẩn (sinh tự động)
+│   │   ├── question-content.js     # Snapshot nội dung câu + question_key (sinh tự động)
+│   │   ├── student.js              # Token học sinh, băm SHA-256, cách ly hồ sơ
+│   │   ├── srs.js                  # SM-2 Again/Hard/Good, trạng thái đến hạn
+│   │   ├── wrong-bank.js           # Ghi nhận câu sai từ bài thi, chấm ôn tập
 │   │   ├── results-query.js        # Lọc/sắp xếp/phân trang an toàn
 │   │   ├── rate-limit.js           # Rate limit nộp bài lưu trong D1
 │   │   └── turnstile.js            # Xác minh Turnstile (tùy chọn)
@@ -73,6 +94,10 @@ repository/                        # mở thư mục chỉ thấy 2 mục: Start
 │       ├── config.js               # Cấu hình công khai (site key Turnstile)
 │       ├── exams.js
 │       ├── submit.js
+│       ├── student/{register,me}.js
+│       ├── wrong-questions.js       # GET ngân hàng câu sai + thống kê/bộ lọc
+│       ├── wrong-questions/{review,history}.js
+│       ├── review/sessions.js       # Tạo/đóng phiên + lịch sử phiên ôn tập
 │       ├── results.js              # GET danh sách (giáo viên)
 │       ├── results/export.js       # GET CSV (giáo viên)
 │       ├── results/delete.js       # POST xóa/hoàn tác (giáo viên)
@@ -83,6 +108,7 @@ repository/                        # mở thư mục chỉ thấy 2 mục: Start
     │   ├── 0001_create_submissions.sql
     │   ├── 0002_create_submissions_archive.sql
     │   ├── 0003_create_rate_limits.sql
+    │   ├── 0004_create_wrong_questions.sql
     │   └── README.md
     ├── docs/
     │   ├── DEPLOY.md               # Triển khai Cloudflare Pages + D1
@@ -106,6 +132,8 @@ repository/                        # mở thư mục chỉ thấy 2 mục: Start
         ├── hash-password.js        # Sinh TEACHER_PASSWORD_HASH
         ├── test-sw-lazy.js         # Kiểm tra cache lười (không tải trước đề)
         ├── test-scoring.js         # Đối chiếu chấm điểm client/server
+        ├── test-srs.js             # Kiểm thử SM-2, trạng thái, chấm ôn tập, snapshot
+        ├── test-wrong-bank.js      # Kiểm thử tích hợp ngân hàng câu sai (local)
         └── test-api.js             # Kiểm thử API trên Wrangler local
 ```
 
@@ -140,7 +168,14 @@ Tất cả phản hồi là JSON (trừ CSV) và có `Cache-Control: no-store`.
 | `GET` | `/api/health` | công khai | Kiểm tra DB và bảng `submissions` |
 | `GET` | `/api/config` | công khai | Site key Turnstile (nếu đã bật) |
 | `GET` | `/api/exams` | công khai | Danh mục đề; giáo viên đã đăng nhập thấy thêm số lượt nộp |
-| `POST` | `/api/submit` | công khai | Nhận bài, chấm lại, chống trùng, rate limit |
+| `POST` | `/api/submit` | công khai | Nhận bài, chấm lại, chống trùng, rate limit, tự lưu câu sai |
+| `POST` | `/api/student/register` | token học sinh | Tạo/cập nhật hồ sơ học sinh theo token trên thiết bị |
+| `GET` | `/api/student/me` | token học sinh | Thông tin hồ sơ học sinh hiện tại |
+| `GET` | `/api/wrong-questions` | token học sinh | Ngân hàng câu sai: thống kê, bộ lọc, sắp xếp, phân trang |
+| `POST` | `/api/wrong-questions/review` | token học sinh | Chấm một câu ôn tập thủ công hoặc SRS (Again/Hard/Good) |
+| `GET` | `/api/wrong-questions/history` | token học sinh | Lịch sử làm câu (theo câu hoặc gần nhất) |
+| `GET` | `/api/review/sessions` | token học sinh | Danh sách phiên ôn tập gần nhất |
+| `POST` | `/api/review/sessions` | token học sinh | Tạo phiên ôn tập hoặc đánh dấu hoàn thành |
 | `GET` | `/api/results` | giáo viên | Danh sách có lọc/sắp xếp/phân trang |
 | `GET` | `/api/results/export` | giáo viên | Xuất CSV toàn bộ kết quả khớp bộ lọc |
 | `POST` | `/api/results/delete` | giáo viên | Xóa / hoàn tác kết quả (có lưu trữ) |
@@ -159,7 +194,8 @@ Body tối đa 64 KB, `Content-Type: application/json`:
   "student_class": "12A1",
   "answers": { "0": 2, "1": [0, 2], "2": [true, false] },
   "duration_seconds": 1234,
-  "timed_out": false
+  "timed_out": false,
+  "student_token": "stu_... (tùy chọn, result-queue gửi kèm)"
 }
 ```
 
@@ -176,6 +212,155 @@ Body tối đa 64 KB, `Content-Type: application/json`:
   IP của trường vẫn nộp được; không hạ thấp chỉ vì một lớp có ~45 học sinh.
 - Nếu bật Turnstile, body có thể kèm `turnstile_token`; thiếu/sai token trả
   `403 TURNSTILE_REQUIRED` hoặc `403 TURNSTILE_FAILED`.
+- Tự lưu câu sai: với mỗi câu sai/đúng trong bài, server ghi một sự kiện
+  `wrong_question_events` (khóa `exam:<submission_id>:<question_key>`, chống
+  trùng) và cập nhật `wrong_questions`. Câu sai tăng `wrong_count` và đặt lại
+  lịch SRS về trạng thái học lại; câu đúng chỉ cập nhật lần làm gần nhất, không
+  đánh dấu thuộc bài. Response vẫn **không** chứa đáp án đúng; trả thêm
+  `wrong_recorded` và (với client cũ chưa có token) `student_token` để lưu lại.
+- Client cũ không gửi `student_token` vẫn nộp bài bình thường: server tự sinh
+  token mới, gắn hồ sơ và trả `student_token` trong response.
+
+### Token học sinh và cách ly dữ liệu
+
+Các API ngân hàng câu sai/ôn tập yêu cầu một trong hai header:
+
+```http
+X-Student-Token: stu_...
+Authorization: Bearer stu_...
+```
+
+- `result-queue.js` tạo token ngẫu nhiên (`stu_` + 32 byte base64url) theo cặp
+  `(họ tên, lớp)` đã chuẩn hóa và lưu trong `localStorage` của trình duyệt;
+  token cũng được gửi kèm khi nộp bài để nối `submissions.student_id`.
+- Server chỉ lưu **SHA-256(token)** trong bảng `students`; token thô không nằm
+  trong database hay log. Mọi truy vấn ngân hàng câu sai/ôn tập đều lọc theo
+  `student_id` suy ra từ token, nên học sinh không đọc/sửa được dữ liệu của
+  người khác khi không có token của họ (lỗi `401 STUDENT_AUTH_REQUIRED` /
+  `STUDENT_NOT_REGISTERED`).
+- **Giới hạn dùng chung thiết bị:** đây là bearer token lưu trên trình duyệt,
+  không phải tài khoản có mật khẩu. Người dùng chung máy/trình duyệt có thể mở
+  được hồ sơ đã lưu (ví dụ qua mục đổi hồ sơ trong trang ôn tập). Muốn chống
+  dùng chung tuyệt đối cần bổ sung tài khoản/PIN ở giai đoạn sau. Xóa dữ liệu
+  trình duyệt sẽ mất token và không truy cập lại hồ sơ cũ được nữa.
+
+### `POST /api/student/register` và `GET /api/student/me`
+
+- `POST /api/student/register` (header token bắt buộc, body ≤ 4 KB):
+  `{ "student_name": "...", "student_class": "..." }`. Tạo hồ sơ nếu token
+  chưa có (`201`), hoặc cập nhật tên/lớp nếu đã có (`200`).
+- `GET /api/student/me`: trả `{ ok, student: { id, student_name, student_class,
+  created_at, last_seen_at } }`.
+
+### `GET /api/wrong-questions`
+
+Trả ngân hàng câu sai của đúng học sinh đang xác thực. Tham số:
+
+| Tham số | Giá trị | Ghi chú |
+|---|---|---|
+| `subject_id` | mã môn | lọc theo môn |
+| `exam_id` | mã đề | lọc theo đề (chủ đề) |
+| `status` | `all`, `due`, `overdue`, `new`, `learning`, `review`, `mastered` | mặc định `all` |
+| `due` | `1` hoặc `true` | tương đương `status=due` khi `status=all` |
+| `sort` | `wrong_count`, `recent`, `due`, `random` | mặc định `wrong_count` |
+| `limit` | 1–100 | mặc định 50 |
+| `offset` | 0–100000 | mặc định 0 |
+
+- `stats`: `{ total, due, overdue, new, learning, review, mastered }` trên toàn
+  bộ ngân hàng của học sinh (không phụ thuộc bộ lọc).
+- `facets`: `{ subjects: [{id,name,count}], exams: [{id,title,subject_id,count}] }`.
+- `items`: mỗi câu gồm `id`, `question_key`, thông tin môn/đề/câu, snapshot
+  nội dung câu hỏi (`question`), `correct_answer`, `last_selected_answer`,
+  `wrong_count`, các mốc `first_wrong_at`/`last_wrong_at`/`last_attempt_at`/
+  `last_outcome`, `srs: { ease_factor, interval_days, repetitions, lapses,
+  state, due_at, last_reviewed_at }` và `status: { due, overdue, is_new,
+  due_in_days }`.
+- `due` = `srs_due_at <= now`; `overdue` = quá hạn hơn 24 giờ; `new` = chưa
+  từng ôn SRS (`srs_last_reviewed_at IS NULL`).
+- `filtered_total`, `limit`, `offset` dùng để phân trang. Giao diện `review.js`
+  tải toàn bộ ngân hàng theo trang (tối đa 500 câu) để lọc/sắp xếp và ôn ngoại
+  tuyến.
+
+### `POST /api/wrong-questions/review`
+
+Body ≤ 16 KB, header token bắt buộc. Dùng chung cho ôn thủ công (`manual`) và
+SRS (`srs`):
+
+```json
+{
+  "mode": "srs",
+  "question_key": "<64 hex>",
+  "answer": [0, 2],
+  "rating": "good",
+  "session_id": "rev_... (tùy chọn)",
+  "event_id": "mã 8..64 ký tự (tùy chọn, dùng để chống trùng khi offline)",
+  "duration_ms": 12345
+}
+```
+
+- Có thể gửi `question_id` (id nội bộ trong ngân hàng của học sinh) thay cho
+  `question_key`.
+- `answer` được chấm lại phía server theo đúng loại câu hỏi gốc (trắc nghiệm
+  một đáp án, nhiều đáp án, đúng/sai). Trả `grading: { answer, ratio, correct,
+  outcome }` và `correct_answer`.
+- `mode=manual`: ghi lịch sử `source=manual`; nếu làm sai thì tăng
+  `wrong_count`, nhưng **không** thay đổi lịch SRS.
+- `mode=srs`: bắt buộc `rating` là `again`, `hard` hoặc `good`. Server tính
+  SM-2; nếu làm sai thì mức hiệu lực bị hạ xuống `again` (response có
+  `downgraded: true`, `requested_rating` khác `effective_rating`). Không bao
+  giờ đánh dấu thuộc bài chỉ vì một lần đúng.
+- Sự kiện được chống trùng bằng `event_key = client:<student_id>:<event_id>`
+  (tự sinh UUID nếu client không gửi). Gửi lại cùng `event_id` trả `200` +
+  `duplicate: true` và kết quả đã ghi, không áp dụng SRS lần hai. Dùng lại
+  `event_id` cho câu/chế độ khác trả `409 EVENT_ID_CONFLICT`.
+- Nếu có `session_id`, bộ đếm của phiên (`answered_count`, `correct_count`,
+  `wrong_count`) được tính lại từ các sự kiện đã lưu. Trả `question` đã cập
+  nhật, `srs` (khi `mode=srs`) và `session`.
+
+### `GET /api/wrong-questions/history`
+
+Tham số tùy chọn `question_key` (64 hex) và `limit` (1–100, mặc định 50). Trả
+các sự kiện của học sinh theo thời gian giảm dần: nguồn (`exam`, `manual`,
+`srs`), câu trả lời đã chọn/đáp án đúng, `correct`, `outcome`, `is_mistake`,
+`rating`, `duration_ms`, `created_at`, `session_id`, `submission_id`.
+
+### `GET/POST /api/review/sessions`
+
+- `GET ?limit=20` (1–50): danh sách phiên ôn tập gần nhất của học sinh.
+- `POST` tạo phiên: `{ "mode": "manual" | "srs", "total_questions": 0..500,
+  "filters": { ... } }` → `201` kèm `session`.
+- `POST` đóng phiên: `{ "action": "complete", "session_id": "rev_..." }` → đặt
+  `completed_at` nếu chưa có và trả `session`.
+
+### Thuật toán ôn tập cách quãng (SM-2 biến thể)
+
+Cài đặt tại `functions/_lib/srs.js`; trạng thái lưu theo từng cặp
+`(student_id, question_key)`:
+
+- `again`: `repetitions = 0`, `lapses + 1`, `ease = max(1.3, ease - 0.2)`,
+  `interval = 0.01` ngày, `due = now + 10 phút`, trạng thái `learning`.
+- `hard`: `ease = max(1.3, ease - 0.15)`, `repetitions + 1`; lần đầu
+  `interval = 0.5` ngày, các lần sau `max(1, round(interval * 1.2))`.
+- `good`: `repetitions + 1`; lần 1 → 1 ngày, lần 2 → 6 ngày, từ lần 3 →
+  `round(interval * ease)` ngày; `ease` không đổi.
+- Trạng thái: `new` (chưa ôn SRS), `learning`, `review`, `mastered`. Chỉ
+  `mastered` khi `repetitions >= 3` và `interval >= 21` ngày. Làm sai câu hỏi
+  luôn áp dụng mức `again`.
+- Ôn thủ công không tác động lịch SRS; câu sai trong bài thi mới đặt lại lịch
+  về `learning` để ôn lại. Gửi lại sự kiện cũ không áp dụng SM-2 lần nữa nhờ
+  `srs_last_event_key`.
+
+### Ngoại tuyến và đồng bộ ôn tập
+
+- `review.js` lưu bản sao ngân hàng câu hỏi vào IndexedDB
+  `exam-review-offline` (store `bank`, khóa `student_token`) để mở lại khi mất
+  mạng; nếu IndexedDB không khả dụng thì dùng bộ nhớ tạm.
+- Câu trả lời ôn tập khi ngoại tuyến được xếp vào store `outbox` (khóa
+  `event_id`), hiển thị số câu chờ đồng bộ; khi có mạng (`online`, quay lại
+  tab...) tự gửi lại theo đúng thứ tự với cùng `event_id`, server chống trùng
+  bằng `event_key`. Phiên ôn và tiến độ được cập nhật lại sau khi đồng bộ.
+- Câu sai từ bài thi vẫn đi qua hàng đợi nộp bài hiện có (`exam-results-outbox`)
+  và được server ghi nhận khi bài nộp đồng bộ thành công.
 
 ### `GET /api/results` và `/api/results/export`
 
@@ -253,11 +438,22 @@ node _system/tools/check-library.js
 node _system/tools/patch-exams.js --check
 node _system/tools/test-sw-lazy.js
 node _system/tools/test-scoring.js
+node _system/tools/test-srs.js
 
 # Cần dev server đang chạy và mật khẩu giáo viên local
 $env:TEST_TEACHER_PASSWORD = "mật-khẩu-local"
 node _system/tools/test-api.js
+
+# Cần dev server đang chạy (và đã áp migration 0004 local)
+node _system/tools/test-wrong-bank.js
 ```
+
+- `test-srs.js` kiểm tra thuần (không cần mạng/DB): SM-2, trạng thái
+  due/overdue/new, chấm ôn tập theo loại câu, snapshot/dedupe.
+- `test-wrong-bank.js` kiểm thử tích hợp API trên Wrangler local: tự lưu câu
+  sai, chống trùng, cách ly học sinh, bộ lọc/sắp xếp/phân trang, ôn thủ công,
+  SRS, retake, phiên ôn, lịch sử, xung đột `event_id`. Chỉ ghi D1 local và
+  dùng hồ sơ riêng cho mỗi lần chạy; có thể đổi địa chỉ bằng `TEST_BASE_URL`.
 
 `test-api.js` chỉ ghi vào D1 **local**. Mỗi lần chạy dùng một lớp riêng
 (`T...`/`B...`) để không lẫn với dữ liệu Khác. Bộ test bao phủ: dữ liệu không
@@ -319,8 +515,11 @@ Xem hướng dẫn chi tiết tại [`_system/docs/DEPLOY.md`](_system/docs/DEPL
    Tùy chọn: thêm `TURNSTILE_SITE_KEY` + `TURNSTILE_SECRET_KEY` để bật
    Turnstile cho `/api/submit`.
 5. Chạy `wrangler d1 migrations apply results-db --remote` một lần (gồm
-   migration `0003` tạo bảng rate limit).
-6. Deploy và kiểm tra `/api/health` trả `{"ok":true,"db":"ok","schema":"ready"}`.
+   `0003` tạo bảng rate limit và `0004` tạo bảng ngân hàng câu sai/ôn tập;
+   migration chỉ thêm bảng/cột/index/trigger, không xóa dữ liệu cũ).
+6. Deploy (script đã whitelist thêm `review.html`) và kiểm tra `/api/health`
+   trả `{"ok":true,"db":"ok","schema":"ready"}`. Đăng nhập giáo viên không cần
+   thêm biến môi trường cho tính năng ôn tập.
 
 Bản production hiện tại: <https://de-toan-thpt.pages.dev/>. Deploy bằng script an toàn:
 
@@ -451,12 +650,21 @@ luồng GitHub cho `de-toan-thpt.pages.dev`.
 1. Đặt file vào `exams/<môn>/de_<môn>_<số>.html`, giữ khối
    `<script id="quiz-data" type="application/json">` và đúng `id`.
 2. Thêm mục vào `assets/js/catalog.js`.
-3. Chạy `node _system/tools/patch-exams.js` để thêm ô lớp + hàng đợi nộp bài.
+3. Chạy `node _system/tools/patch-exams.js` để thêm dropdown lớp dùng chung + hàng đợi nộp bài.
 4. Chạy `node _system/tools/build-exam-data.js` để cập nhật bộ đáp án máy chủ.
 5. Chạy `node _system/tools/build-cache-manifest.js` để cập nhật hash đề.
 6. Chạy `node _system/tools/check-library.js`, `node _system/tools/test-scoring.js`,
    `node _system/tools/patch-exams.js --check`.
 7. Chạy `node _system/tools/bump-cache-version.js`.
+
+### Cập nhật danh sách lớp
+
+Sửa mảng `CLASS_OPTIONS` ở đầu `assets/js/class-options.js` (chỉ sửa một nơi,
+dùng chung cho toàn bộ đề và `review.html`). Học sinh vẫn chọn
+**“Khác, nhập tay”** để nhập lớp không có trong danh sách; dữ liệu lớp cũ
+không bị đổi. Sau khi sửa danh sách, tăng `CACHE_VERSION` trong `sw.js` (hoặc
+chạy `node _system/tools/bump-cache-version.js`) trước khi deploy để PWA tải
+lại file mới.
 
 > Mỗi thay đổi cấu trúc database phải là một file mới trong `_system/migrations/`.
 > Không sửa migration đã chạy trên môi trường thật.
@@ -484,6 +692,23 @@ tĩnh để trình duyệt cài lại bản mới.
 Cookie phiên là cookie `HttpOnly`; sau khi `/api/auth/logout` trả về, trình
 duyệt mới xóa cookie. Nếu vừa bấm đăng xuất mà gọi API ngay lập tức, hãy đợi
 phản hồi đăng xuất hoàn tất. API không lưu cookie trong localStorage.
+
+**Câu sai không hiện trong ngân hàng câu sai?**
+- Kiểm tra đã chạy migration `0004_create_wrong_questions.sql` trên D1 đang
+  dùng chưa (`/api/health` phải trả `schema: "ready"`).
+- Mở `review.html` trên cùng trình duyệt đã nộp bài (token học sinh lưu trong
+  `localStorage`); nếu đổi trình duyệt/xóa dữ liệu trang, hồ sơ mới sẽ không
+  thấy dữ liệu cũ. Bài nộp ngoại tuyến chỉ vào ngân hàng sau khi đồng bộ xong.
+- Xem thêm DevTools → Application → IndexedDB → `exam-review-offline` (bản sao
+  ngân hàng và `outbox` câu trả lời ôn tập chờ đồng bộ).
+
+**Ôn tập SRS khác lịch mong đợi?**
+- Làm sai câu hỏi luôn bị hạ về `again` (dù chọn Hard/Good); chỉ câu đúng mới
+  áp dụng mức đã chọn.
+- `overdue` tính khi quá hạn hơn 24 giờ; câu mới chưa ôn SRS có trạng thái
+  `new` và due ngay.
+- Gửi lại cùng `event_id` không cộng lần nữa; mã khác cho cùng câu mới được
+  tính là một lượt ôn mới.
 
 **Lịch sử của đề cũ biến mất?**
 Lịch sử nằm trong `localStorage` của từng trình duyệt/thiết bị. Đổi trình duyệt

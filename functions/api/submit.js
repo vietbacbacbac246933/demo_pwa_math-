@@ -12,6 +12,8 @@ import { EXAMS } from '../_lib/exam-data.js';
 import { enforceSubmitRateLimit } from '../_lib/rate-limit.js';
 import { computeResult, normalizeAnswers } from '../_lib/scoring.js';
 import { verifyTurnstile } from '../_lib/turnstile.js';
+import { getRequestToken, resolveStudentForSubmit } from '../_lib/student.js';
+import { processSubmissionWrongQuestions } from '../_lib/wrong-bank.js';
 
 const MAX_BODY = 64 * 1024;
 const MAX_NAME = 80;
@@ -114,6 +116,17 @@ export async function onRequestPost(context) {
     const result = computeResult(exam.questions, answers);
     const submittedAt = new Date().toISOString();
 
+    // Định danh học sinh: dùng token gửi kèm (result-queue mới) hoặc sinh
+    // token mới cho client cũ rồi trả về để client lưu lại.
+    let rawToken = body.student_token;
+    if (rawToken === undefined || rawToken === null) {
+      rawToken = getRequestToken(request) || '';
+    } else if (typeof rawToken !== 'string') {
+      throw new HttpError(400, 'INVALID_STUDENT_TOKEN', 'Mã định danh học sinh không hợp lệ.');
+    }
+    const resolved = await resolveStudentForSubmit(env, rawToken, studentName, studentClass);
+    const studentId = resolved.student.id;
+
     const payloadHash = await sha256Hex(stableStringify({
       exam_id: exam.id,
       student_name: studentName,
@@ -127,8 +140,9 @@ export async function onRequestPost(context) {
       'INSERT INTO submissions ' +
       '(submission_id, exam_id, exam_title, student_name, student_class, ' +
       ' score, total_score, answers_json, duration_seconds, submitted_at, ' +
-      ' exam_mode, exam_version, payload_hash, timed_out, client_submitted_at) ' +
-      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
+      ' exam_mode, exam_version, payload_hash, timed_out, client_submitted_at, ' +
+      ' student_id) ' +
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
       'ON CONFLICT(submission_id) DO NOTHING'
     ).bind(
       submissionId,
@@ -145,14 +159,23 @@ export async function onRequestPost(context) {
       exam.version,
       payloadHash,
       timedOut ? 1 : 0,
-      clientSubmittedAt
+      clientSubmittedAt,
+      studentId
     ).run();
 
     const changed = insert && insert.meta && Number(insert.meta.changes) > 0;
     if (changed) {
-      return json({
+      const wrong = await processSubmissionWrongQuestions(env, {
+        exam: exam,
+        studentId: studentId,
+        submissionId: submissionId,
+        answers: answers,
+        createdAt: submittedAt
+      });
+      const response = {
         ok: true,
         duplicate: false,
+        wrong_recorded: wrong.recorded,
         submission: {
           submission_id: submissionId,
           exam_id: exam.id,
@@ -160,13 +183,15 @@ export async function onRequestPost(context) {
           total_score: result.maxScore,
           submitted_at: submittedAt
         }
-      }, 201);
+      };
+      if (resolved.generated) response.student_token = resolved.token;
+      return json(response, 201);
     }
 
     // Không insert được vì submission_id đã tồn tại (hoặc một race hiếm).
     const existing = await env.DB.prepare(
       'SELECT submission_id, exam_id, exam_title, student_name, student_class, ' +
-      ' score, total_score, submitted_at, payload_hash ' +
+      ' score, total_score, submitted_at, payload_hash, student_id ' +
       'FROM submissions WHERE submission_id = ?'
     ).bind(submissionId).first();
 
@@ -182,11 +207,42 @@ export async function onRequestPost(context) {
       );
     }
 
-    return json({
+    // Ghi nhận câu sai idempotent khi client gửi lại đúng bài của cùng học
+    // sinh (ví dụ lần đầu lưu xong nhưng mất mạng trước khi nhận phản hồi).
+    let wrongRecorded = 0;
+    let linkedStudentId = existing.student_id || null;
+    if (!linkedStudentId) {
+      const linked = await env.DB.prepare(
+        'UPDATE submissions SET student_id = ? WHERE submission_id = ? AND student_id IS NULL'
+      ).bind(studentId, submissionId).run();
+      if (linked && linked.meta && Number(linked.meta.changes) > 0) {
+        linkedStudentId = studentId;
+      } else {
+        const again = await env.DB.prepare(
+          'SELECT student_id FROM submissions WHERE submission_id = ?'
+        ).bind(submissionId).first();
+        linkedStudentId = again ? again.student_id : null;
+      }
+    }
+    if (linkedStudentId && linkedStudentId === studentId) {
+      const wrong = await processSubmissionWrongQuestions(env, {
+        exam: exam,
+        studentId: studentId,
+        submissionId: submissionId,
+        answers: answers,
+        createdAt: existing.submitted_at || submittedAt
+      });
+      wrongRecorded = wrong.recorded;
+    }
+
+    const response = {
       ok: true,
       duplicate: true,
+      wrong_recorded: wrongRecorded,
       submission: submissionPayload(existing)
-    }, 200);
+    };
+    if (resolved.generated) response.student_token = resolved.token;
+    return json(response, 200);
   } catch (error) {
     return handleError(error);
   }

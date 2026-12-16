@@ -21,7 +21,7 @@
    ================================================================== */
 'use strict';
 
-var CACHE_VERSION = 'v39';
+var CACHE_VERSION = 'v86';
 var CACHE_PREFIX = 'exam-library-';
 var CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 var LEGACY_CACHE_PREFIX = 'de-toan-thpt-pwa-';
@@ -38,11 +38,15 @@ var FIRST_NAVIGATION_TIMEOUT_MS = 20000;
 var CORE_PATHS = [
   './',
   './index.html',
+  './review.html',
   './manifest.webmanifest',
   './assets/css/library.css',
+  './assets/css/review.css',
   './assets/js/catalog.js',
   './assets/js/library.js',
+  './assets/js/class-options.js',
   './assets/js/result-queue.js',
+  './assets/js/review.js',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png'
 ];

@@ -21,7 +21,7 @@
     version: 1,
     title: 'Thư viện đề thi THPT',
     subtitle: 'Ôn tập và kiểm tra trực tuyến, dùng được ngoại tuyến trên điện thoại và máy tính.',
-    updatedAt: '2026-11-11',
+    updatedAt: '2026-12-16',
 
     subjects: [
       {
@@ -31,20 +31,8 @@
         description: 'Đề trắc nghiệm Toán THPT, có chấm điểm và lưu lịch sử làm bài trên thiết bị.',
         exams: [
           {
-            id: 'toan_01',
-            title: 'Đề Toán THPT số 1',
-            file: 'exams/toan/de_toan_01.html',
-            description: 'Đề ôn tập 50 câu: hàm số, mũ – lôgarit, tích phân, hình học không gian, xác suất…',
-            questions: 50,
-            points: 50,
-            minutes: 0,
-            mode: 'practice',
-            tags: ['Hàm số', 'Mũ – Lôgarit', 'Tích phân', 'Hình học', 'Xác suất'],
-            addedAt: '2026-10-30'
-          },
-          {
             id: 'toan_02',
-            title: 'Đề Toán THPT',
+            title: 'Đề Thi THPTQG Toán',
             file: 'exams/toan/de_toan_02.html',
             description: 'Đề trắc nghiệm Toán: 22 câu, 10 điểm.',
             questions: 22,
@@ -103,65 +91,113 @@
         description: 'Đề trắc nghiệm Sinh học THPT, chấm điểm và lưu lịch sử ngay trên thiết bị.',
         exams: [
           {
-            id: '71efc4fda2de',
-            title: 'Bài 4',
-            file: 'exams/sinh/bai_4.html',
-            description: 'Đột biến gene: đột biến điểm, thể đột biến và mức độ gây hại của allele đột biến.',
-            questions: 18,
-            points: 10,
-            minutes: 0,
-            mode: 'practice',
-            tags: ['Đột biến gene', 'Đột biến điểm', 'Thể đột biến'],
-            addedAt: '2026-11-06'
-          },
-          {
-            id: 'sinh_02',
-            title: 'Bài 2',
-            file: 'exams/sinh/de_sinh_02.html',
-            description: 'Đề trắc nghiệm Sinh học: 23 câu, 23 điểm.',
-            questions: 23,
-            points: 23,
+            id: 'sinh_09',
+            title: 'Bài 8-9',
+            file: 'exams/sinh/de_sinh_09.html',
+            description: 'Đề trắc nghiệm Sinh học: 26 câu, 15 điểm.',
+            questions: 26,
+            points: 15,
             minutes: 0,
             mode: 'practice',
             tags: [],
-            addedAt: '2026-11-06'
+            addedAt: '2026-11-11'
           },
           {
-            id: 'sinh_01',
-            title: 'Bài 1',
-            file: 'exams/sinh/de_sinh_01.html',
-            description: 'Đề trắc nghiệm Sinh học: 14 câu, 10 điểm.',
-            questions: 14,
-            points: 10,
+            id: 'sinh_07',
+            title: 'Bài 7',
+            file: 'exams/sinh/de_sinh_07.html',
+            description: 'Đề trắc nghiệm Sinh học: 9 câu, 9 điểm.',
+            questions: 9,
+            points: 9,
             minutes: 0,
             mode: 'practice',
             tags: [],
-            addedAt: '2026-11-06'
-          },
+            addedAt: '2026-11-16'
+          },,
           {
-            id: 'sinh_05',
-            title: 'Bài 5',
-            file: 'exams/sinh/de_sinh_05.html',
-            description: 'Đề trắc nghiệm Sinh học: 16 câu, 16 điểm.',
-            questions: 16,
-            points: 16,
+            id: 'sinh_12',
+            title: 'Bài 12',
+            file: 'exams/sinh/de_sinh_12.html',
+            description: 'Đề trắc nghiệm Sinh học: 22 câu, 22 điểm.',
+            questions: 22,
+            points: 22,
             minutes: 0,
             mode: 'practice',
             tags: [],
-            addedAt: '2026-11-06'
+            addedAt: '2026-11-16'
           },
           {
-            id: 'sinh_03',
-            title: 'Bài 3',
-            file: 'exams/sinh/de_sinh_03.html',
-            description: 'Đề trắc nghiệm Sinh học: 16 câu, 10 điểm.',
-            questions: 16,
-            points: 10,
+            id: 'sinh_14',
+            title: 'Bài 2 Sinh',
+            file: 'exams/sinh/de_sinh_14.html',
+            description: 'Đề trắc nghiệm Sinh học: 19 câu, 19 điểm.',
+            questions: 19,
+            points: 19,
             minutes: 0,
             mode: 'practice',
             tags: [],
-            addedAt: '2026-11-06'
+            addedAt: '2026-12-07'
           },
+          {
+            id: 'sinh_15',
+            title: 'Bài 10+11 Sinh',
+            file: 'exams/sinh/de_sinh_15.html',
+            description: 'Đề trắc nghiệm Sinh học: 22 câu, 22 điểm.',
+            questions: 22,
+            points: 22,
+            minutes: 0,
+            mode: 'practice',
+            tags: [],
+            addedAt: '2026-12-07'
+          },
+          {
+            id: 'sinh_16',
+            title: 'Bài 1 Sinh',
+            file: 'exams/sinh/de_sinh_16.html',
+            description: 'Đề trắc nghiệm Sinh học: 11 câu, 11 điểm.',
+            questions: 11,
+            points: 11,
+            minutes: 0,
+            mode: 'practice',
+            tags: [],
+            addedAt: '2026-12-07'
+          },
+          {
+            id: 'sinh_17',
+            title: 'Bài 3 Sinh',
+            file: 'exams/sinh/de_sinh_17.html',
+            description: 'Đề trắc nghiệm Sinh học: 12 câu, 12 điểm.',
+            questions: 12,
+            points: 12,
+            minutes: 0,
+            mode: 'practice',
+            tags: [],
+            addedAt: '2026-12-13'
+          },
+          {
+            id: 'sinh_18',
+            title: 'Bài 4 Sinh',
+            file: 'exams/sinh/de_sinh_18.html',
+            description: 'Đề trắc nghiệm Sinh học: 13 câu, 13 điểm.',
+            questions: 13,
+            points: 13,
+            minutes: 0,
+            mode: 'practice',
+            tags: [],
+            addedAt: '2026-12-13'
+          },
+          {
+            id: 'sinh_19',
+            title: 'Bài 5 Sinh',
+            file: 'exams/sinh/de_sinh_19.html',
+            description: 'Đề trắc nghiệm Sinh học: 12 câu, 12 điểm.',
+            questions: 12,
+            points: 12,
+            minutes: 0,
+            mode: 'practice',
+            tags: [],
+            addedAt: '2026-12-13'
+          }
         ]
       },
       {
@@ -170,7 +206,66 @@
         icon: '🏛',
         description: 'Đề trắc nghiệm Lịch sử THPT, chấm điểm và lưu lịch sử ngay trên thiết bị.',
         exams: [
-
+          {
+            id: 'su_01',
+            title: 'Bài 5 Sử',
+            file: 'exams/su/de_su_01.html',
+            description: 'Đề trắc nghiệm Lịch sử: 38 câu, 38 điểm.',
+            questions: 38,
+            points: 38,
+            minutes: 0,
+            mode: 'practice',
+            tags: [],
+            addedAt: '2026-12-07'
+          },
+          {
+            id: 'su_02',
+            title: 'Bài 6 Sử',
+            file: 'exams/su/de_su_02.html',
+            description: 'Đề trắc nghiệm Lịch sử: 35 câu, 35 điểm.',
+            questions: 35,
+            points: 35,
+            minutes: 0,
+            mode: 'practice',
+            tags: [],
+            addedAt: '2026-12-07'
+          },
+          {
+            id: 'su_03',
+            title: 'Bài 7 Sử',
+            file: 'exams/su/de_su_03.html',
+            description: 'Đề trắc nghiệm Lịch sử: 34 câu, 34 điểm.',
+            questions: 34,
+            points: 34,
+            minutes: 0,
+            mode: 'practice',
+            tags: [],
+            addedAt: '2026-12-07'
+          },
+          {
+            id: 'su_04',
+            title: 'Bài 8 Sử',
+            file: 'exams/su/de_su_04.html',
+            description: 'Đề trắc nghiệm Lịch sử: 49 câu, 49 điểm.',
+            questions: 49,
+            points: 49,
+            minutes: 0,
+            mode: 'practice',
+            tags: [],
+            addedAt: '2026-12-07'
+          },
+          {
+            id: 'su_09',
+            title: 'Bài 9',
+            file: 'exams/su/de_su_09.html',
+            description: 'Đề trắc nghiệm Lịch sử: 27 câu, 27 điểm.',
+            questions: 27,
+            points: 27,
+            minutes: 0,
+            mode: 'practice',
+            tags: [],
+            addedAt: '2026-12-16'
+          }
         ]
       },
       {

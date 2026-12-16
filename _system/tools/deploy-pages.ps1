@@ -48,6 +48,7 @@ finally {
 # Chỉ những file/thư mục này được phép lên phần tĩnh.
 $publicFiles = @(
   'index.html',
+  'review.html',
   'teacher.html',
   'sw.js',
   'manifest.webmanifest',

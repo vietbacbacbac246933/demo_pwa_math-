@@ -168,6 +168,21 @@ a { color: inherit; }
   color: #e0e7ff;
   font-size: .98rem;
 }
+.hero-review-link { margin-top: 14px; }
+.hero-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .32);
+  background: rgba(255, 255, 255, .12);
+  color: #fff;
+  font-size: .86rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+.hero-back:hover { background: rgba(255, 255, 255, .22); }
 
 /* ---------------- Search ---------------- */
 .searchbar {

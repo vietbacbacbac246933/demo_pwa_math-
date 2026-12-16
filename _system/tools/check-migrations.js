@@ -265,6 +265,185 @@ try {
     const remainingRateLimits = db.prepare('SELECT COUNT(*) AS total FROM rate_limits').get();
     check(remainingRateLimits.total === 0, 'Không dọn được bucket rate limit hết hạn.');
 
+    // 10. Ngân hàng câu sai + ôn tập + SRS (0004).
+    ['students', 'question_snapshots', 'wrong_questions', 'wrong_question_events', 'review_sessions']
+      .forEach(function (name) {
+        const row = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
+        check(!!row, 'Thiếu bảng ' + name);
+      });
+
+    check(columns.indexOf('student_id') >= 0, 'Thiếu cột submissions.student_id');
+
+    const wqColumns = db.prepare('PRAGMA table_info(wrong_questions)').all().map(function (row) {
+      return row.name;
+    });
+    [
+      'student_id', 'question_key', 'wrong_count', 'last_selected_answer_json',
+      'first_wrong_at', 'last_wrong_at', 'last_attempt_at', 'last_outcome',
+      'srs_ease', 'srs_interval_days', 'srs_repetitions', 'srs_lapses',
+      'srs_state', 'srs_due_at', 'srs_last_reviewed_at', 'srs_last_event_key'
+    ].forEach(function (name) {
+      check(wqColumns.indexOf(name) >= 0, 'Thiếu cột wrong_questions.' + name);
+    });
+
+    const wqeColumns = db.prepare('PRAGMA table_info(wrong_question_events)').all().map(function (row) {
+      return row.name;
+    });
+    [
+      'event_key', 'student_id', 'question_key', 'session_id', 'source',
+      'submission_id', 'selected_answer_json', 'correct_answer_json',
+      'correct', 'outcome', 'is_mistake', 'rating', 'requested_rating',
+      'duration_ms', 'created_at'
+    ].forEach(function (name) {
+      check(wqeColumns.indexOf(name) >= 0, 'Thiếu cột wrong_question_events.' + name);
+    });
+
+    const sessionColumns = db.prepare('PRAGMA table_info(review_sessions)').all().map(function (row) {
+      return row.name;
+    });
+    [
+      'id', 'student_id', 'mode', 'filters_json', 'total_questions',
+      'answered_count', 'correct_count', 'wrong_count', 'started_at', 'completed_at'
+    ].forEach(function (name) {
+      check(sessionColumns.indexOf(name) >= 0, 'Thiếu cột review_sessions.' + name);
+    });
+
+    const expectedIndexes = {
+      students: ['idx_students_class_name'],
+      submissions: ['idx_submissions_student_time'],
+      wrong_questions: [
+        'idx_wq_student_due', 'idx_wq_student_subject', 'idx_wq_student_exam',
+        'idx_wq_student_wrong_count', 'idx_wq_student_recent'
+      ],
+      wrong_question_events: ['idx_wqe_student_time', 'idx_wqe_student_question', 'idx_wqe_session'],
+      review_sessions: ['idx_review_sessions_student']
+    };
+    Object.keys(expectedIndexes).forEach(function (table) {
+      const names = db.prepare('PRAGMA index_list(' + table + ')').all().map(function (row) {
+        return row.name;
+      });
+      expectedIndexes[table].forEach(function (name) {
+        check(names.indexOf(name) >= 0, 'Thiếu index ' + table + '.' + name);
+      });
+    });
+
+    // Trigger: event mới cập nhật wrong_questions; event trùng bị bỏ qua hoàn toàn.
+    const qKey = 'a'.repeat(64);
+    db.prepare(
+      'INSERT INTO question_snapshots ' +
+      '(question_key, question_type, points, subject_id, subject_name, question_json, correct_answer_json) ' +
+      'VALUES (?, ?, ?, ?, ?, ?, ?)'
+    ).run(qKey, 'single', 0.25, 'toan', 'Toán', '{"type":"single","options":["A","B"],"correct":0}', '0');
+
+    const insertEvent = db.prepare(
+      'INSERT OR IGNORE INTO wrong_question_events ' +
+      '(event_key, student_id, question_key, source, submission_id, subject_id, subject_name, ' +
+      ' exam_id, exam_title, selected_answer_json, correct_answer_json, correct, outcome, is_mistake, created_at) ' +
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    );
+
+    const t1 = '2026-01-01T10:00:00.000Z';
+    const firstInsert = insertEvent.run('exam:sub-1:' + qKey, 'st-1', qKey, 'exam', 'sub-1',
+      'toan', 'Toán', 'toan_01', 'Đề Toán', '1', '0', 0, 'wrong', 1, t1);
+    check(firstInsert.changes === 1, 'Không chèn được event sai đầu tiên.');
+    const row1 = db.prepare('SELECT * FROM wrong_questions WHERE student_id = ? AND question_key = ?').get('st-1', qKey);
+    check(row1 && row1.wrong_count === 1 && row1.last_outcome === 'wrong', 'Trigger không tạo wrong_questions đúng sau event sai.');
+    check(row1 && row1.question_type === 'single' && Math.abs(row1.points - 0.25) < 1e-9,
+      'Trigger không lấy question_type/points từ snapshot.');
+
+    const dupInsert = insertEvent.run('exam:sub-1:' + qKey, 'st-1', qKey, 'exam', 'sub-1',
+      'toan', 'Toán', 'toan_01', 'Đề Toán', '1', '0', 0, 'wrong', 1, t1);
+    check(dupInsert.changes === 0, 'event_key trùng phải bị INSERT OR IGNORE bỏ qua.');
+    const rowAfterDup = db.prepare('SELECT wrong_count FROM wrong_questions WHERE student_id = ? AND question_key = ?').get('st-1', qKey);
+    check(rowAfterDup && rowAfterDup.wrong_count === 1, 'Event trùng không được tăng wrong_count.');
+
+    // Câu đúng trong bài thi chỉ cập nhật lần làm gần nhất, không đổi SRS/wrong_count.
+    const reviewDue = '2026-02-01T10:00:00.000Z';
+    db.prepare(
+      'UPDATE wrong_questions SET wrong_count = 3, srs_state = ?, srs_repetitions = 3, ' +
+      ' srs_interval_days = 25, srs_ease = 2.6, srs_due_at = ?, srs_last_reviewed_at = ?, srs_last_event_key = ? ' +
+      'WHERE student_id = ? AND question_key = ?'
+    ).run('mastered', reviewDue, t1, 'client:st-1:evt-old', 'st-1', qKey);
+    const t2 = '2026-01-02T10:00:00.000Z';
+    insertEvent.run('exam:sub-2:' + qKey, 'st-1', qKey, 'exam', 'sub-2',
+      'toan', 'Toán', 'toan_01', 'Đề Toán', '0', '0', 1, 'correct', 0, t2);
+    const row2 = db.prepare('SELECT * FROM wrong_questions WHERE student_id = ? AND question_key = ?').get('st-1', qKey);
+    check(row2.wrong_count === 3 && row2.last_outcome === 'correct' && row2.last_attempt_at === t2,
+      'Câu đúng bài thi phải cập nhật last_outcome/last_attempt_at, không tăng wrong_count.');
+    check(row2.srs_state === 'mastered' && row2.srs_repetitions === 3 &&
+      Math.abs(row2.srs_interval_days - 25) < 1e-9 && row2.srs_due_at === reviewDue,
+      'Câu đúng bài thi không được đổi lịch SRS hay đánh dấu mastered.');
+
+    // Câu sai trong bài thi đặt lại tiến độ SRS về learning, due ngay lúc nộp.
+    const t3 = '2026-01-03T10:00:00.000Z';
+    insertEvent.run('exam:sub-3:' + qKey, 'st-1', qKey, 'exam', 'sub-3',
+      'toan', 'Toán', 'toan_01', 'Đề Toán', '1', '0', 0, 'wrong', 1, t3);
+    const row3 = db.prepare('SELECT * FROM wrong_questions WHERE student_id = ? AND question_key = ?').get('st-1', qKey);
+    check(row3.wrong_count === 4 && row3.last_outcome === 'wrong' && row3.last_wrong_at === t3,
+      'Câu sai bài thi phải tăng wrong_count và cập nhật last_wrong_at.');
+    check(row3.srs_state === 'learning' && row3.srs_repetitions === 0 &&
+      row3.srs_interval_days === 0 && row3.srs_due_at === t3,
+      'Câu sai bài thi phải đặt lại SRS về learning/reps=0/interval=0/due=created_at.');
+
+    // Ôn thủ công: tăng wrong_count nếu sai nhưng KHÔNG đổi lịch SRS.
+    db.prepare(
+      'UPDATE wrong_questions SET srs_state = ?, srs_repetitions = 2, srs_interval_days = 6, ' +
+      ' srs_due_at = ?, srs_last_reviewed_at = ? WHERE student_id = ? AND question_key = ?'
+    ).run('review', reviewDue, t1, 'st-1', qKey);
+    const t4 = '2026-01-04T10:00:00.000Z';
+    insertEvent.run('client:st-1:evt-manual-1', 'st-1', qKey, 'manual', null,
+      'toan', 'Toán', 'toan_01', 'Đề Toán', '1', '0', 0, 'wrong', 1, t4);
+    const row4 = db.prepare('SELECT * FROM wrong_questions WHERE student_id = ? AND question_key = ?').get('st-1', qKey);
+    check(row4.wrong_count === 5 && row4.srs_state === 'review' &&
+      row4.srs_repetitions === 2 && row4.srs_interval_days === 6 && row4.srs_due_at === reviewDue,
+      'Ôn thủ công không được thay đổi lịch SRS.');
+
+    const t5 = '2026-01-05T10:00:00.000Z';
+    insertEvent.run('client:st-1:evt-srs-1', 'st-1', qKey, 'srs', null,
+      'toan', 'Toán', 'toan_01', 'Đề Toán', '0', '0', 1, 'correct', 0, t5);
+    const row5 = db.prepare('SELECT * FROM wrong_questions WHERE student_id = ? AND question_key = ?').get('st-1', qKey);
+    check(row5.wrong_count === 5 && row5.last_outcome === 'correct' && row5.srs_due_at === reviewDue,
+      'Event SRS không được tự đổi wrong_count hay lịch SRS (API review tự cập nhật có kiểm soát).');
+
+    // UNIQUE(student_id, question_key) và CHECK constraints của bảng mới.
+    let wqUniqueFired = false;
+    try {
+      db.prepare(
+        'INSERT INTO wrong_questions (student_id, question_key, srs_state) VALUES (?, ?, ?)'
+      ).run('st-1', qKey, 'new');
+    } catch (error) { wqUniqueFired = true; }
+    check(wqUniqueFired, 'UNIQUE(student_id, question_key) không hoạt động.');
+
+    const badWq = [
+      ['st-bad-1', 'ease', 'INSERT INTO wrong_questions (student_id, question_key, srs_ease) VALUES (?, ?, 1.0)'],
+      ['st-bad-2', 'state', "INSERT INTO wrong_questions (student_id, question_key, srs_state) VALUES (?, ?, 'done')"],
+      ['st-bad-3', 'outcome', "INSERT INTO wrong_questions (student_id, question_key, last_outcome) VALUES (?, ?, 'maybe')"]
+    ];
+    badWq.forEach(function (item) {
+      let fired = false;
+      try {
+        db.prepare(item[2]).run(item[0], qKey);
+      } catch (error) { fired = true; }
+      check(fired, 'CHECK constraint wrong_questions không chặn: ' + item[1]);
+    });
+
+    let badEventFired = false;
+    try {
+      db.prepare(
+        'INSERT INTO wrong_question_events ' +
+        '(event_key, student_id, question_key, source, correct, outcome, is_mistake, created_at) ' +
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+      ).run('client:st-1:evt-bad-source', 'st-1', qKey, 'unknown', 1, 'correct', 0, '2026-01-06T10:00:00.000Z');
+    } catch (error) { badEventFired = true; }
+    check(badEventFired, 'CHECK source của wrong_question_events không hoạt động.');
+
+    let badSessionFired = false;
+    try {
+      db.prepare('INSERT INTO review_sessions (id, student_id, mode, total_questions) VALUES (?, ?, ?, ?)')
+        .run('rev_bad', 'st-1', 'other', 1);
+    } catch (error) { badSessionFired = true; }
+    check(badSessionFired, 'CHECK mode của review_sessions không hoạt động.');
+
     if (!errors.length) {
       console.log('Đã nạp: ' + files.join(', '));
       console.log('Cột (' + columns.length + '): ' + columns.join(', '));
@@ -272,6 +451,7 @@ try {
       console.log('submitted_at mặc định: ' + inserted.submitted_at);
       console.log('Archive: ' + archiveColumns.length + ' cột, xóa/hoàn tác OK');
       console.log('Rate limits: ' + rateLimitColumns.length + ' cột, UPSERT/dọn hết hạn OK');
+      console.log('Ngân hàng câu sai: ' + wqColumns.length + ' cột wrong_questions, trigger/UNIQUE/CHECK OK');
       console.log('KẾT QUẢ: OK');
     }
   }

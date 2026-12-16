@@ -63,6 +63,15 @@ npx wrangler d1 migrations list results-db --remote
 > Mỗi thay đổi cấu trúc sau này phải là file mới trong `_system/migrations/`. Không sửa
 > file đã chạy trên môi trường thật.
 
+Migration `0004_create_wrong_questions.sql` (ngân hàng câu sai + ôn tập + SRS)
+chỉ thêm bảng `students`, `question_snapshots`, `wrong_questions`,
+`wrong_question_events`, `review_sessions`, cột `submissions.student_id`,
+index và trigger — không xóa/sửa dữ liệu cũ. Chạy cùng lệnh
+`migrations apply --remote` ở trên **trước khi deploy** bản code dùng tính năng
+ôn tập; bản ghi `submissions` cũ vẫn hợp lệ với `student_id = NULL`. Nên xuất
+backup SQL hoặc ghi lại D1 Time Travel bookmark trước khi áp migration
+production (xem `_system/docs/BACKUP.md`).
+
 ## 4. Tạo Pages project
 
 Cách an toàn nhất cho project này: tạo project rồi deploy bằng script ở dưới.
@@ -77,9 +86,9 @@ Nếu muốn nối GitHub để tự deploy:
 3. Cấu hình build:
    - **Framework preset**: None
    - **Build command**: phải tạo ra thư mục đầu ra chỉ chứa file tĩnh
-     (`index.html`, `teacher.html`, `sw.js`, `manifest.webmanifest`, `assets/`,
-     `exams/`, `_headers`, `_routes.json`). Nếu chưa có bước build như vậy,
-     dùng script deploy thủ công bên dưới.
+     (`index.html`, `review.html`, `teacher.html`, `sw.js`,
+     `manifest.webmanifest`, `assets/`, `exams/`, `_headers`, `_routes.json`).
+     Nếu chưa có bước build như vậy, dùng script deploy thủ công bên dưới.
    - **Build output directory**: thư mục sạch do build command tạo ra
 4. Deploy lần đầu.
 
@@ -113,6 +122,12 @@ Script tự quét file mới ở thư mục gốc, nhập vào `exams/`, rồi c
 `patch-exams` → `build-exam-data` → `build-cache-manifest` → `check-library`
 → `test-sw-lazy` → `test-scoring` → tăng `CACHE_VERSION` → deploy. Không commit/push GitHub,
 không deploy thư mục gốc.
+
+Danh sách lớp trong dropdown dùng chung nằm duy nhất ở
+`assets/js/class-options.js` (được copy tự động cùng thư mục `assets/` và đã có
+trong `CORE_PATHS` của `sw.js`). Sau khi sửa danh sách, cần tăng `CACHE_VERSION`
+để PWA tải lại file mới; mục “Khác, nhập tay” vẫn cho phép nhập lớp ngoài danh
+sách.
 
 Chỉ sửa đề đã có thì cứ nhấp đúp; script báo "Không tìm thấy đề mới nào" rồi
 vẫn cập nhật và deploy.
@@ -162,10 +177,10 @@ Tùy chọn PowerShell: `-CheckOnly`, `-NoDeploy`, `-Yes`.
 powershell -ExecutionPolicy Bypass -File _system/tools/deploy-pages.ps1
 ```
 
-Script sẽ tạo thư mục tạm chỉ gồm `index.html`, `teacher.html`, `sw.js`,
-`manifest.webmanifest`, `_headers`, `_routes.json` và hai thư mục `assets/`,
-`exams/`; kiểm tra danh sách file rồi mới deploy. `functions/` vẫn được
-Wrangler đọc từ thư mục gốc để chạy API.
+Script sẽ tạo thư mục tạm chỉ gồm `index.html`, `review.html`, `teacher.html`,
+`sw.js`, `manifest.webmanifest`, `_headers`, `_routes.json` và hai thư mục
+`assets/`, `exams/`; kiểm tra danh sách file rồi mới deploy. `functions/` vẫn
+được Wrangler đọc từ thư mục gốc để chạy API.
 
 Nếu nối GitHub để tự deploy, cần cấu hình build tạo ra một thư mục đầu ra
 sạch tương tự. Nếu chưa chắc, dùng script trên.
@@ -278,6 +293,14 @@ Kiểm tra thêm:
 3. Bấm xuất CSV, mở bằng Excel, kiểm tra tiếng Việt và đủ dòng.
 4. Ngắt mạng, nộp một bài, xác nhận kết quả vẫn hiện và có thông báo “đã lưu
    trên máy”; bật mạng lại, xác nhận tự đồng bộ.
+5. Mở `review.html` trên cùng trình duyệt, tạo hồ sơ (họ tên + lớp), xác nhận
+   câu sai của bài vừa nộp xuất hiện với thống kê/bộ lọc môn, đề, trạng thái.
+   Ôn thử một câu thủ công và một câu SRS (Again/Hard/Good), kiểm tra lịch sử và
+   lịch SRS cập nhật; thử ngoại tuyến: câu trả lời ôn tập vào hàng chờ và tự
+   đồng bộ khi có mạng. Kiểm tra dữ liệu học sinh khác không thấy bằng cách mở
+   cửa sổ ẩn danh/tài khoản trình duyệt khác.
+6. Kiểm tra `review.html` được phục vụ qua script deploy (không deploy thư mục
+   gốc), và `/api/wrong-questions` không có token trả `401 STUDENT_AUTH_REQUIRED`.
 
 ## 7. Giới hạn cần biết (gói miễn phí)
 
@@ -289,6 +312,11 @@ Kiểm tra thêm:
   Vì vậy vẫn cần xuất SQL định kỳ.
 - Trang `teacher.html` công khai phần giao diện nhưng mọi API dữ liệu đều yêu
   cầu phiên giáo viên.
+- Ngân hàng câu sai dùng **bearer token lưu trên trình duyệt** (không cần tài
+  khoản). Server chỉ lưu SHA-256 của token; dữ liệu cách ly theo token, nhưng
+  người dùng chung thiết bị/trình duyệt có thể mở được hồ sơ đã lưu. Không nên
+  dùng chung máy cho nhiều học sinh nếu cần bảo mật tuyệt đối; xóa dữ liệu trình
+  duyệt sẽ mất quyền truy cập hồ sơ cũ.
 
 ## 8. Xử lý sự cố nhanh
 
@@ -306,3 +334,6 @@ Kiểm tra thêm:
 | `/api/config` trả `turnstile_site_key: null` | Chưa đặt đủ cả `TURNSTILE_SITE_KEY` và `TURNSTILE_SECRET_KEY` |
 | Trang cũ vẫn hiện sau deploy | Chạy `node _system/tools/bump-cache-version.js` (hoặc dùng `_system/tools/update-and-deploy.ps1`) rồi mở online một lần |
 | File nội bộ (`.dev.vars`, `backups/`) truy cập được | Đã deploy nhầm thư mục gốc. Dùng `_system/tools/deploy-pages.ps1`, xoá deployment cũ; nếu file chứa secret thì đổi mật khẩu và `SESSION_SECRET` ngay |
+| `review.html` hoặc API câu sai trả 404/500 | Chưa deploy `review.html`/`functions/api/wrong-questions*` hoặc chưa chạy migration `0004` remote; kiểm tra `/api/health` trả `schema: "ready"` |
+| Ngân hàng câu sai trống dù đã nộp bài | Bài nộp cũ trước khi có migration 0004 không tự tạo câu sai; nộp bài mới sau khi deploy. Kiểm tra token học sinh trên cùng trình duyệt (xem README mục API) |
+| API ôn tập trả `401 STUDENT_NOT_REGISTERED` | Token trên trình duyệt chưa có hồ sơ; nộp một bài hoặc gọi `/api/student/register` để tạo |

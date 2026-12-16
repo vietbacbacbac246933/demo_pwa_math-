@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4338ca">
+<meta name="description" content="Ngân hàng câu hỏi sai, ôn tập thủ công và ôn tập theo lịch (spaced repetition) cho học sinh THPT, dùng được ngoại tuyến.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Ngân hàng câu sai">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icons/icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+<link rel="stylesheet" href="assets/css/library.css">
+<link rel="stylesheet" href="assets/css/review.css">
+<title>Ngân hàng câu sai &amp; Ôn tập | Thư viện đề thi THPT</title>
+</head>
+<body>
+<a class="skip-link" href="#main">Bỏ qua điều hướng, tới nội dung ôn tập</a>
+
+<header class="hero review-hero">
+  <div class="wrap">
+    <div class="hero-top">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">THPT</span>
+        <div>
+          <p class="eyebrow">Ngân hàng câu sai · Ôn tập · Ngoại tuyến</p>
+          <h1>Ngân hàng câu hỏi sai &amp; Ôn tập</h1>
+        </div>
+      </div>
+      <a class="hero-back" href="index.html">← Về thư viện đề</a>
+    </div>
+    <p class="lede">Câu sai được tự động lưu sau khi nộp bài, gom theo hồ sơ học sinh trên thiết bị này. Ôn thủ công theo môn/đề hoặc ôn theo lịch spaced repetition (Again / Hard / Good).</p>
+    <div class="profile-summary" id="profileSummary">
+      <span id="profileBadge">Chưa chọn hồ sơ học sinh</span>
+      <span class="sync-pill" id="syncStatus" role="status" aria-live="polite"></span>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="wrap review-main">
+  <section class="panel profile-panel" aria-labelledby="profile-title">
+    <div class="panel-head">
+      <div>
+        <h2 id="profile-title">Hồ sơ học sinh trên thiết bị</h2>
+        <p class="panel-sub">Dữ liệu câu sai được tách riêng cho từng hồ sơ. Hãy dùng đúng họ tên và lớp như khi làm bài để tiếp tục ngân hàng cũ trên thiết bị này.</p>
+      </div>
+    </div>
+
+    <div class="profile-current" id="profileCurrent" hidden>
+      <div>
+        <strong id="profileCurrentName"></strong>
+        <span class="muted" id="profileCurrentClass"></span>
+      </div>
+      <button type="button" class="btn ghost small" id="toggleProfileForm">Đổi / tạo hồ sơ khác</button>
+    </div>
+
+    <form class="profile-form" id="profileForm" novalidate>
+      <div class="field">
+        <label for="profileSelect">Hồ sơ đã lưu trên thiết bị</label>
+        <select id="profileSelect"></select>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="profileName">Họ và tên</label>
+          <input id="profileName" name="student_name" type="text" maxlength="80" autocomplete="name" placeholder="Ví dụ: Nguyễn Văn An" required>
+        </div>
+        <div class="field">
+          <label for="profileClass">Lớp</label>
+          <select id="profileClass" name="student_class" required></select>
+          <input id="profileClassOther" name="student_class_other" type="text" maxlength="20" autocomplete="off" placeholder="Nhập lớp khác, ví dụ: 12A1" aria-label="Nhập lớp khác" hidden>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn primary" id="profileSaveBtn">Lưu hồ sơ &amp; mở ngân hàng</button>
+        <button type="button" class="btn ghost" id="profileNewBtn">Tạo hồ sơ mới</button>
+      </div>
+      <p class="form-note" id="profileHint">Mã hồ sơ được tạo ngẫu nhiên và lưu trong trình duyệt này; máy chủ chỉ giữ bản băm SHA-256. Không có mật khẩu — ai dùng chung trình duyệt có thể mở được hồ sơ đã lưu.</p>
+    </form>
+  </section>
+
+  <div id="appContent" hidden>
+    <p class="offline-note" id="offlineNote" role="status" aria-live="polite">Đang tải ngân hàng câu sai…</p>
+
+    <section class="stats-card" aria-label="Thống kê ngân hàng câu sai">
+      <div class="stats-grid" id="statsGrid"></div>
+      <div class="progress-wrap">
+        <div class="progress-label"><span>Tiến độ ghi nhớ</span><strong id="progressText">0%</strong></div>
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressTrack">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <p class="muted small-text" id="statsDetail"></p>
+      </div>
+    </section>
+
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Khu vực ôn tập">
+      <button type="button" class="tab" role="tab" data-tab="bank" aria-selected="true" id="tab-bank">Ngân hàng câu sai</button>
+      <button type="button" class="tab" role="tab" data-tab="manual" aria-selected="false" id="tab-manual">Ôn thủ công</button>
+      <button type="button" class="tab" role="tab" data-tab="srs" aria-selected="false" id="tab-srs">Ôn theo lịch (SRS)</button>
+      <button type="button" class="tab" role="tab" data-tab="history" aria-selected="false" id="tab-history">Lịch sử ôn tập</button>
+    </nav>
+
+    <section class="tab-panel" id="panel-bank" role="tabpanel" aria-labelledby="tab-bank">
+      <div class="panel">
+        <div class="filters-grid">
+          <div class="field">
+            <label for="bankSubject">Môn học</label>
+            <select id="bankSubject"><option value="">Tất cả môn</option></select>
+          </div>
+          <div class="field">
+            <label for="bankExam">Đề thi</label>
+            <select id="bankExam"><option value="">Tất cả đề</option></select>
+          </div>
+          <div class="field">
+            <label for="bankStatus">Trạng thái</label>
+            <select id="bankStatus">
+              <option value="all">Tất cả</option>
+              <option value="due">Đến hạn ôn</option>
+              <option value="overdue">Quá hạn (&gt; 24 giờ)</option>
+              <option value="new">Câu mới (chưa ôn SRS)</option>
+              <option value="learning">Đang học</option>
+              <option value="review">Đang ôn tập</option>
+              <option value="mastered">Đã ghi nhớ</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="bankSort">Sắp xếp</label>
+            <select id="bankSort">
+              <option value="wrong_count">Sai nhiều nhất</option>
+              <option value="recent">Sai gần đây</option>
+              <option value="due">Hạn ôn gần nhất</option>
+              <option value="random">Ngẫu nhiên</option>
+            </select>
+          </div>
+        </div>
+        <div class="list-toolbar">
+          <p class="muted" id="bankCount" aria-live="polite"></p>
+          <button type="button" class="btn ghost small" id="bankRefresh">Tải lại</button>
+        </div>
+        <div id="bankList" class="question-list"></div>
+        <div class="empty" id="bankEmpty" hidden>
+          <p class="empty-title">Chưa có câu sai phù hợp</p>
+          <p>Hãy làm một đề và nộp bài để câu sai được tự động lưu vào ngân hàng, hoặc đổi bộ lọc.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="panel-manual" role="tabpanel" aria-labelledby="tab-manual" hidden>
+      <div class="panel" id="manualSetup">
+        <h2>Ôn thủ công</h2>
+        <p class="panel-sub">Chọn câu từ ngân hàng câu sai để luyện lại. Câu trả lời được chấm ngay và lưu vào lịch sử; lịch SRS không thay đổi ở chế độ này.</p>
+        <div class="filters-grid">
+          <div class="field">
+            <label for="manualSubject">Môn học / chủ đề</label>
+            <select id="manualSubject"><option value="">Tất cả môn</option></select>
+          </div>
+          <div class="field">
+            <label for="manualExam">Đề thi</label>
+            <select id="manualExam"><option value="">Tất cả đề</option></select>
+          </div>
+          <div class="field">
+            <label for="manualCount">Số câu</label>
+            <select id="manualCount">
+              <option value="5">5 câu</option>
+              <option value="10" selected>10 câu</option>
+              <option value="20">20 câu</option>
+              <option value="all">Tất cả</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="manualSort">Thứ tự chọn</label>
+            <select id="manualSort">
+              <option value="wrong_count">Sai nhiều nhất</option>
+              <option value="recent">Sai gần đây</option>
+              <option value="random">Ngẫu nhiên</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn primary" id="startManual">Bắt đầu phiên ôn thủ công</button>
+        </div>
+        <p class="muted small-text" id="manualPoolInfo"></p>
+      </div>
+      <div id="manualSession" class="session-slot"></div>
+    </section>
+
+    <section class="tab-panel" id="panel-srs" role="tabpanel" aria-labelledby="tab-srs" hidden>
+      <div class="panel" id="srsSetup">
+        <h2>Ôn theo lịch (Spaced Repetition)</h2>
+        <p class="panel-sub">Chọn các câu <strong>đến hạn / quá hạn</strong> và/hoặc <strong>câu mới</strong>. Sau khi trả lời, bạn tự đánh giá Again / Hard / Good (nếu trả lời sai, lịch luôn tính như Again). Một lần đúng chưa đủ để đánh dấu đã ghi nhớ.</p>
+        <div class="filters-grid">
+          <label class="check-field"><input type="checkbox" id="srsIncludeDue" checked> Câu đến hạn / quá hạn</label>
+          <label class="check-field"><input type="checkbox" id="srsIncludeNew" checked> Câu mới (chưa ôn SRS)</label>
+          <div class="field">
+            <label for="srsCount">Số câu</label>
+            <select id="srsCount">
+              <option value="5">5 câu</option>
+              <option value="10" selected>10 câu</option>
+              <option value="20">20 câu</option>
+              <option value="all">Tất cả</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn primary" id="startSrs">Bắt đầu ôn theo lịch</button>
+        </div>
+        <p class="muted small-text" id="srsPoolInfo"></p>
+        <div class="srs-legend">
+          <span><b>Again:</b> trả lời sai/quên — hẹn lại sau 10 phút, giảm ease, tăng lapses.</span>
+          <span><b>Hard:</b> đúng nhưng khó — giãn chậm (12 giờ, sau đó ×1,2).</span>
+          <span><b>Good:</b> đúng bình thường — 1 ngày → 6 ngày → ×ease.</span>
+          <span><b>Đã ghi nhớ:</b> cần ≥ 3 lần liên tiếp và khoảng cách ≥ 21 ngày.</span>
+        </div>
+      </div>
+      <div id="srsSession" class="session-slot"></div>
+    </section>
+
+    <section class="tab-panel" id="panel-history" role="tabpanel" aria-labelledby="tab-history" hidden>
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Lịch sử ôn tập</h2>
+            <p class="panel-sub">Các phiên ôn thủ công / SRS và những lần làm câu gần đây.</p>
+          </div>
+          <button type="button" class="btn ghost small" id="refreshHistory">Tải lại lịch sử</button>
+        </div>
+        <div id="historyContent"></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="empty" id="onboardingEmpty" hidden>
+    <p class="empty-title">Tạo hoặc chọn hồ sơ học sinh để xem ngân hàng câu sai</p>
+    <p>Sau khi nộp bài ở trang đề, hồ sơ của bạn sẽ xuất hiện tại đây. Bạn cũng có thể tự nhập họ tên và lớp ở khung phía trên.</p>
+    <a class="btn primary" href="index.html">Đi tới thư viện đề</a>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <p><strong>Ngân hàng câu hỏi sai &amp; Ôn tập</strong> · <a href="index.html">Thư viện đề thi THPT</a></p>
+    <p>Dữ liệu gắn với hồ sơ trên thiết bị này · Đồng bộ khi có mạng · Dùng được ngoại tuyến</p>
+  </div>
+</footer>
+
+<noscript>
+  <div class="wrap noscript">Trang ôn tập cần JavaScript. Bạn vẫn có thể làm đề trong thư mục <code>exams/</code>.</div>
+</noscript>
+
+<script src="assets/js/class-options.js"></script>
+<script src="assets/js/result-queue.js"></script>
+<script src="assets/js/review.js"></script>
+</body>
+</html>

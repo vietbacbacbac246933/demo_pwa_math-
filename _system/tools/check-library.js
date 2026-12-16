@@ -132,16 +132,25 @@ listHtmlFiles(ROOT, []).forEach(function (abs) {
   if (IGNORED_ORPHAN_DIRS.has(rel.split('/')[0])) return;
   if (examFiles.has(rel)) return;
   const html = read(rel);
-  if (html.indexOf('id="quiz-data"') !== -1) {
+  if (html.indexOf('id="quiz-data"') === -1) return;
+  // Chỉ chặn khi đề nằm trong exams/ (thư mục thư viện thật sự).
+  // File nháp để ở nơi khác (ví dụ chép tạm ra thư mục gốc) chỉ cảnh báo,
+  // để không làm hỏng cả lần đăng đề khác.
+  if (rel.indexOf('exams/') === 0) {
     fail('Đề có file nhưng chưa có trong catalog (sẽ không hiện trên trang chủ): ' + rel);
+  } else {
+    warn('Có file đề nằm ngoài exams/ nên không được đăng (hãy xóa hoặc di chuyển ra khỏi repo): ' + rel);
   }
 });
 
 // 2. Tài nguyên dùng chung
-['index.html', 'manifest.webmanifest', 'sw.js', 'assets/css/library.css', 'assets/js/library.js', 'assets/js/catalog.js', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png']
+['index.html', 'manifest.webmanifest', 'sw.js', 'assets/css/library.css', 'assets/js/library.js', 'assets/js/catalog.js', 'assets/js/class-options.js', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png']
   .forEach(function (file) {
     if (!exists(file)) fail('Thiếu file: ' + file);
   });
+if (exists('review.html') && read('review.html').indexOf('assets/js/class-options.js') < 0) {
+  fail('review.html chưa nạp assets/js/class-options.js.');
+}
 
 // 3. Manifest
 try {
@@ -165,6 +174,9 @@ if (sw && (sw.includes('EXAM_PATHS') || sw.includes('precacheExam'))) {
 }
 if (sw && !/function isExamPath\b/.test(sw)) {
   fail('sw.js chưa có xử lý cache lười cho đề thi (isExamPath).');
+}
+if (sw && sw.indexOf('./assets/js/class-options.js') < 0) {
+  fail('sw.js chưa cache assets/js/class-options.js trong CORE_PATHS.');
 }
 
 // 5. Kết quả

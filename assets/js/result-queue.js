@@ -30,6 +30,9 @@
   var TURNSTILE_TIMEOUT_MS = 30000;
   var CONFIG_TTL_MS = 5 * 60 * 1000;
   var CONFIG_STORAGE_KEY = 'exam-turnstile-config';
+  var STUDENT_PROFILES_KEY = 'exam_student_tokens_v1';
+  var STUDENT_LAST_KEY = 'exam_student_last_v1';
+  var TOKEN_PATTERN = /^[A-Za-z0-9_-]{32,128}$/;
 
   var dbPromise = null;
   var flushing = false;
@@ -59,6 +62,138 @@
 
   function clone(value) {
     try { return JSON.parse(JSON.stringify(value)); } catch (error) { return {}; }
+  }
+
+  // ---------------- Định danh học sinh trên thiết bị ----------------
+  // Token gắn với cặp (họ tên, lớp) đã chuẩn hóa dấu/hoa-thường. Cùng một
+  // học sinh nộp nhiều đề trên cùng trình duyệt sẽ dùng chung token để ngân
+  // hàng câu sai gom đúng một hồ sơ; đổi tên/lớp khác sẽ thành hồ sơ khác.
+  function normalizeIdentityText(value) {
+    return String(value == null ? '' : value)
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/gi, 'd')
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function identityKey(name, className) {
+    return normalizeIdentityText(className) + '|' + normalizeIdentityText(name);
+  }
+
+  function readProfiles() {
+    try {
+      var parsed = JSON.parse(window.localStorage.getItem(STUDENT_PROFILES_KEY) || '{}');
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch (error) {
+      return {};
+    }
+  }
+
+  function writeProfiles(map) {
+    try {
+      window.localStorage.setItem(STUDENT_PROFILES_KEY, JSON.stringify(map));
+    } catch (error) {}
+  }
+
+  function profileFromEntry(entry) {
+    if (!entry || typeof entry.student_token !== 'string' || !TOKEN_PATTERN.test(entry.student_token)) {
+      return null;
+    }
+    return {
+      student_name: String(entry.student_name || ''),
+      student_class: String(entry.student_class || ''),
+      student_token: entry.student_token,
+      updated_at: Number(entry.updated_at) || 0
+    };
+  }
+
+  function listStudentProfiles() {
+    var map = readProfiles();
+    return Object.keys(map).map(function (key) {
+      return profileFromEntry(map[key]);
+    }).filter(Boolean).sort(function (a, b) {
+      return (b.updated_at || 0) - (a.updated_at || 0);
+    });
+  }
+
+  function createStudentToken() {
+    var bytes = new Uint8Array(32);
+    if (window.crypto && window.crypto.getRandomValues) {
+      window.crypto.getRandomValues(bytes);
+    } else {
+      for (var i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+    }
+    var binary = '';
+    for (var j = 0; j < bytes.length; j += 1) binary += String.fromCharCode(bytes[j]);
+    return 'stu_' + window.btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  }
+
+  function getOrCreateStudentToken(name, className) {
+    var cleanName = String(name == null ? '' : name).trim();
+    var cleanClass = String(className == null ? '' : className).trim();
+    var key = identityKey(cleanName, cleanClass);
+    var map = readProfiles();
+    var profile = profileFromEntry(map[key]);
+    if (profile) return profile.student_token;
+    var token = createStudentToken();
+    rememberStudent(cleanName, cleanClass, token);
+    return token;
+  }
+
+  function rememberStudent(name, className, token) {
+    var cleanName = String(name == null ? '' : name).trim();
+    var cleanClass = String(className == null ? '' : className).trim();
+    var key = identityKey(cleanName, cleanClass);
+    var map = readProfiles();
+    var existing = profileFromEntry(map[key]);
+    var useToken = typeof token === 'string' && TOKEN_PATTERN.test(token)
+      ? token
+      : (existing ? existing.student_token : '');
+    if (!useToken) return null;
+    var profile = {
+      student_name: cleanName,
+      student_class: cleanClass,
+      student_token: useToken,
+      updated_at: Date.now()
+    };
+    map[key] = profile;
+    writeProfiles(map);
+    try {
+      window.localStorage.setItem(STUDENT_LAST_KEY, JSON.stringify(profile));
+    } catch (error) {}
+    return profile;
+  }
+
+  function getLastStudent() {
+    try {
+      var raw = JSON.parse(window.localStorage.getItem(STUDENT_LAST_KEY) || 'null');
+      return profileFromEntry(raw);
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function dispatchSynced(entry, data) {
+    try {
+      if (typeof window.CustomEvent !== 'function') return;
+      var detail = {
+        submission_id: entry && entry.payload ? entry.payload.submission_id : '',
+        exam_id: entry && entry.payload ? entry.payload.exam_id : '',
+        duplicate: !!(data && data.duplicate),
+        student_name: entry && entry.payload ? entry.payload.student_name : '',
+        student_class: entry && entry.payload ? entry.payload.student_class : ''
+      };
+      window.dispatchEvent(new window.CustomEvent('exam-result-synced', { detail: detail }));
+    } catch (error) {}
+  }
+
+  function adoptServerStudent(entry, data) {
+    if (!entry || !entry.payload) return;
+    if (data && typeof data.student_token === 'string' && TOKEN_PATTERN.test(data.student_token)) {
+      rememberStudent(entry.payload.student_name, entry.payload.student_class, data.student_token);
+    }
   }
 
   function openDb() {
@@ -131,11 +266,17 @@
     if (!isFinite(duration) || duration < 0) duration = 0;
     duration = Math.min(Math.round(duration), 86400);
 
+    var studentName = String((data && data.studentName) || '').trim();
+    var studentClass = String((data && data.studentClass) || '').trim();
+    var studentToken = getOrCreateStudentToken(studentName, studentClass);
+    rememberStudent(studentName, studentClass, studentToken);
+
     return {
       submission_id: uuid(),
       exam_id: String((data && data.examId) || ''),
-      student_name: String((data && data.studentName) || '').trim(),
-      student_class: String((data && data.studentClass) || '').trim(),
+      student_name: studentName,
+      student_class: studentClass,
+      student_token: studentToken,
       answers: clone((data && data.answers) || {}),
       duration_seconds: duration,
       timed_out: !!(data && data.timedOut)
@@ -431,7 +572,9 @@
     entry.synced_at = now;
     entry.last_error = null;
     entry.server = data && data.submission ? data.submission : null;
+    adoptServerStudent(entry, data);
     return putEntry(entry).then(function () {
+      dispatchSynced(entry, data);
       var score = entry.server && entry.server.score != null
         ? ' · Điểm máy chủ: ' + entry.server.score + '/' + entry.server.total_score
         : '';
@@ -439,6 +582,7 @@
         ? 'Máy chủ đã nhận bài này trước đó'
         : 'Đã đồng bộ kết quả lên máy chủ') + score);
     }).catch(function () {
+      dispatchSynced(entry, data);
       showToast('success', 'Đã gửi kết quả lên máy chủ.');
     });
   }
@@ -585,6 +729,9 @@
       showToast('pending', 'Không lưu được ngoại tuyến; đang gửi trực tiếp…', { autoHide: false });
       return sendPayload(payload).then(function (result) {
         if (result.ok && result.data && result.data.ok) {
+          var directEntry = { payload: payload };
+          adoptServerStudent(directEntry, result.data);
+          dispatchSynced(directEntry, result.data);
           showToast('success', 'Đã gửi kết quả lên máy chủ.');
           return result.data;
         }
@@ -609,7 +756,15 @@
 
   window.ExamResultQueue = {
     enqueue: enqueue,
-    flush: flush
+    flush: flush,
+    uuid: uuid,
+    createStudentToken: createStudentToken,
+    getOrCreateStudentToken: getOrCreateStudentToken,
+    rememberStudent: rememberStudent,
+    getLastStudent: getLastStudent,
+    listStudentProfiles: listStudentProfiles,
+    normalizeIdentityText: normalizeIdentityText,
+    identityKey: identityKey
   };
 
   window.addEventListener('online', function () { flush(); });

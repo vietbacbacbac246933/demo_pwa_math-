@@ -22,6 +22,7 @@ $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 # File/thu muc web phai nam o goc project (GitHub Pages + Cloudflare doc o day).
 $targets = @(
   'index.html',
+  'review.html',
   'teacher.html',
   'manifest.webmanifest',
   'sw.js',

@@ -6,9 +6,10 @@
  *   node _system/tools/patch-exams.js --check
  *
  * Thay đổi:
- * - Thêm ô nhập lớp, bắt buộc họ tên + lớp trước khi bắt đầu.
+ * - Thêm ô nhập lớp dạng dropdown dùng chung (kèm mục "Khác, nhập tay"),
+ *   bắt buộc họ tên + lớp trước khi bắt đầu.
  * - Gọi ExamResultQueue.enqueue() khi nộp bài (không đổi cách chấm/localStorage).
- * - Nạp assets/js/result-queue.js.
+ * - Nạp assets/js/class-options.js và assets/js/result-queue.js.
  *
  * Chạy lại nhiều lần không nhân đôi thay đổi.
  */
@@ -31,15 +32,25 @@ function indentOf(line) {
 
 const LABEL_RE = /'<label class="field">Họ và tên(?: \(không bắt buộc\))?' \+\r?\n[ \t]*'<input id="studentName"[^\r\n]*' \+\r?\n[ \t]*'<\/label>' \+\r?\n[ \t]*'<\/div>' \+/;
 
+const OLD_CLASS_LABEL_RE = /'<label class="field">Lớp' \+\r?\n[ \t]*'<input id="studentClass"[^\r\n]*' \+\r?\n[ \t]*'<\/label>' \+/;
+
+function classLabelBlock(eol, indent) {
+  const pad = indent + '    ';
+  return [
+    "'<label class=\"field\">Lớp' +",
+    pad + '\'<select id="studentClass" class="input" autocomplete="off" required></select>\' +',
+    pad + '\'<input id="studentClassOther" class="input" maxlength="20" autocomplete="off" placeholder="Nhập lớp khác, ví dụ: 12A1" aria-label="Nhập lớp khác" hidden>\' +',
+    indent + "'</label>' +"
+  ].join(eol);
+}
+
 function labelBlock(eol, indent) {
   const pad = indent + '    ';
   return [
     "'<label class=\"field\">Họ và tên' +",
     pad + '\'<input id="studentName" class="input" maxlength="80" autocomplete="off" placeholder="Nhập họ tên để hiện trên kết quả" value="\' + esc(state.name || \'\') + \'" required>\' +',
     indent + "'</label>' +",
-    indent + "'<label class=\"field\">Lớp' +",
-    pad + '\'<input id="studentClass" class="input" maxlength="20" autocomplete="off" placeholder="Ví dụ: 12A1" value="\' + esc(state.studentClass || \'\') + \'" required>\' +',
-    indent + "'</label>' +",
+    classLabelBlock(eol, indent),
     indent + "'</div>' +",
     indent + '\'<div id="studentError" class="warnbox" role="alert" hidden></div>\' +'
   ].join(eol);
@@ -47,14 +58,15 @@ function labelBlock(eol, indent) {
 
 const START_RE = /(var btn = document\.getElementById\('startBtn'\);)\r?\n([ \t]*)(if \(btn && !blocked\) btn\.onclick = function \(\) \{)\r?\n[ \t]*var nameEl = document\.getElementById\('studentName'\);\r?\n[ \t]*var name = nameEl \? nameEl\.value\.trim\(\) : '';\r?\n[ \t]*state\.name = name;\r?\n[ \t]*state\.last = null;\r?\n[ \t]*state\.current = \{\r?\n[ \t]*startedAt: Date\.now\(\),\r?\n[ \t]*name: name,/;
 
-function startBlock(match, eol) {
-  const pad = match[2];
-  const inner = pad + '    ';
-  return match[1] + eol + pad + match[3] + eol + [
+function startHeadLines() {
+  return [
     "var nameEl = document.getElementById('studentName');",
     "var classEl = document.getElementById('studentClass');",
+    "var classOtherEl = document.getElementById('studentClassOther');",
     "var name = nameEl ? nameEl.value.trim() : '';",
-    "var className = classEl ? classEl.value.trim() : '';",
+    "var className = window.ExamClassOptions && typeof window.ExamClassOptions.read === 'function'",
+    "    ? window.ExamClassOptions.read(classEl, classOtherEl)",
+    "    : (classEl ? classEl.value.trim() : '');",
     "var errorEl = document.getElementById('studentError');",
     "if (!name || !className) {",
     "    if (errorEl) {",
@@ -64,18 +76,26 @@ function startBlock(match, eol) {
     "        errorEl.hidden = false;",
     "    }",
     "    if (!name && nameEl) nameEl.focus();",
+    "    else if (window.ExamClassOptions && typeof window.ExamClassOptions.focus === 'function') window.ExamClassOptions.focus(classEl, classOtherEl);",
     "    else if (classEl) classEl.focus();",
     "    return;",
     "}",
     "if (errorEl) { errorEl.hidden = true; errorEl.textContent = ''; }",
-    "state.name = name;",
+    "state.name = name;"
+  ];
+}
+
+function startBlock(match, eol) {
+  const pad = match[2];
+  const inner = pad + '    ';
+  return match[1] + eol + pad + match[3] + eol + startHeadLines().concat([
     "state.studentClass = className;",
     "state.last = null;",
     "state.current = {",
     "    startedAt: Date.now(),",
     "    name: name,",
     "    studentClass: className,"
-  ].map(function (line) { return inner + line; }).join(eol);
+  ]).map(function (line) { return inner + line; }).join(eol);
 }
 
 const SUBMIT_RE = /(\r?\n)([ \t]*)state\.current = null;\r?\n[ \t]*writeState\(\);\r?\n[ \t]*renderResult\(last\);/;
@@ -114,6 +134,79 @@ function insertQueueScript(text, eol) {
     text.slice(index);
 }
 
+function insertClassOptionsScript(text, eol) {
+  if (text.indexOf('class-options.js') >= 0) return text;
+  const queueTag = '<script src="../../assets/js/result-queue.js"></script>';
+  const queueIndex = text.indexOf(queueTag);
+  if (queueIndex >= 0) {
+    return text.slice(0, queueIndex) +
+      '<script src="../../assets/js/class-options.js"></script>' + eol +
+      text.slice(queueIndex);
+  }
+  const marker = '<script>(function clientApp(buildOrder) {';
+  const index = text.indexOf(marker);
+  if (index < 0) return text;
+  return text.slice(0, index) +
+    '<script src="../../assets/js/class-options.js"></script>' + eol +
+    text.slice(index);
+}
+
+// Nâng cấp các đề đã có ô nhập lớp dạng <input> sang dropdown dùng chung.
+function upgradeClassLabel(text, eol) {
+  return text.replace(OLD_CLASS_LABEL_RE, function (match, offset) {
+    const lineStart = text.lastIndexOf('\n', offset) + 1;
+    const indent = indentOf(text.slice(lineStart, offset));
+    return classLabelBlock(eol, indent);
+  });
+}
+
+function upgradeStartBlock(text, eol) {
+  const marker = "var nameEl = document.getElementById('studentName');";
+  const start = text.indexOf(marker);
+  if (start < 0) return text;
+  const endMarker = 'state.name = name;';
+  const end = text.indexOf(endMarker, start);
+  if (end < 0) return text;
+  const endPos = end + endMarker.length;
+  const region = text.slice(start, endPos);
+  if (region.indexOf('classOtherEl') >= 0 && region.indexOf('ExamClassOptions.read') >= 0) {
+    return text;
+  }
+  const lineStart = text.lastIndexOf('\n', start) + 1;
+  const pad = text.slice(lineStart, start);
+  const replacement = startHeadLines().map(function (line) {
+    return pad + line;
+  }).join(eol);
+  return text.slice(0, lineStart) + replacement + text.slice(endPos);
+}
+
+// Dựng options và gắn sự kiện cho dropdown ngay sau khi render form bắt đầu.
+function insertClassSetup(text, eol) {
+  if (text.indexOf('ExamClassOptions.setup') >= 0) return text;
+  const marker = 'wireReviews();';
+  let from = 0;
+  while (from < text.length) {
+    const index = text.indexOf(marker, from);
+    if (index < 0) return text;
+    const after = text.slice(index + marker.length);
+    if (/^\r?\n[ \t]*\r?\n[ \t]*var btn = document\.getElementById\('startBtn'\);/.test(after)) {
+      const lineStart = text.lastIndexOf('\n', index) + 1;
+      const pad = indentOf(text.slice(lineStart, index));
+      const snippet = [
+        "var classSelectEl = document.getElementById('studentClass');",
+        "var classOtherSelectEl = document.getElementById('studentClassOther');",
+        "if (window.ExamClassOptions && typeof window.ExamClassOptions.setup === 'function') {",
+        "    window.ExamClassOptions.setup(classSelectEl, classOtherSelectEl, state.studentClass || '');",
+        "}"
+      ].map(function (line) { return pad + line; }).join(eol);
+      const at = index + marker.length;
+      return text.slice(0, at) + eol + snippet + text.slice(at);
+    }
+    from = index + marker.length;
+  }
+  return text;
+}
+
 function addResultClass(text, eol) {
   if (text.indexOf('last.studentClass') >= 0) return text;
   const lineRe = /(\(last\.name \? '<div class="note">Học sinh: <b>' \+ esc\(last\.name\) \+ '<\/b><\/div>' : ''\) \+)/;
@@ -125,16 +218,79 @@ function addResultClass(text, eol) {
   });
 }
 
+// Chỉ thêm lớp vào object `last` nếu chính object đó chưa có, tránh nhầm với
+// dòng studentClass của lời gọi enqueue().
 function addLastClass(text, eol) {
-  if (text.indexOf('studentClass: state.current.studentClass') >= 0) return text;
-  const needle = 'timedOut: !!auto,';
-  const index = text.indexOf(needle);
+  const marker = "name: state.current.name || '',";
+  const index = text.indexOf(marker);
   if (index < 0) return text;
+
+  const blockStart = text.lastIndexOf('var last = {', index);
+  const blockEnd = text.indexOf('};', index);
+  if (blockStart < 0 || blockEnd < 0) return text;
+  if (/studentClass\s*:/.test(text.slice(blockStart, blockEnd))) return text;
+
   const lineStart = text.lastIndexOf('\n', index) + 1;
   const indent = indentOf(text.slice(lineStart));
-  const insertAt = index + needle.length;
+  const insertAt = index + marker.length;
   return text.slice(0, insertAt) + eol + indent +
-    "studentClass: state.current.studentClass || ''," + text.slice(insertAt);
+    "studentClass: state.current.studentClass || state.studentClass || ''," + text.slice(insertAt);
+}
+
+// Luôn có lớp dự phòng từ lượt làm gần nhất, kể cả khi bài đang làm được tạo
+// bởi bản đề cũ (chưa lưu lớp trong state.current).
+function addQueueClassFallback(text) {
+  return text.replace(
+    "studentClass: state.current.studentClass || '',",
+    "studentClass: state.current.studentClass || state.studentClass || '',"
+  );
+}
+
+// Nút "Làm lại" phải mang lớp sang lượt mới, nếu không lần nộp sau sẽ bị từ chối.
+function addRetryClass(text, eol) {
+  const marker = "name: state.name || last.name || '',";
+  const index = text.indexOf(marker);
+  if (index < 0) return text;
+
+  const after = text.slice(index + marker.length);
+  if (/^\r?\n[ \t]*studentClass: state\.studentClass \|\| last\.studentClass \|\| '',/.test(after)) return text;
+
+  const lineStart = text.lastIndexOf('\n', index) + 1;
+  const indent = indentOf(text.slice(lineStart));
+  const insertAt = index + marker.length;
+  return text.slice(0, insertAt) + eol + indent +
+    "studentClass: state.studentClass || last.studentClass || ''," + text.slice(insertAt);
+}
+
+// Lưu lớp vào từng lượt trong lịch sử để hiển thị và làm dự phòng.
+function addRunClass(text, eol) {
+  const marker = 'state.runs.push({';
+  const index = text.indexOf(marker);
+  if (index < 0) return text;
+  const blockEnd = text.indexOf('});', index);
+  if (blockEnd < 0) return text;
+  if (/studentClass\s*:/.test(text.slice(index, blockEnd))) return text;
+
+  const lineRe = /(state\.runs\.push\(\{\r?\n[ \t]*at: last\.at, name: last\.name, score: res\.score, maxScore: res\.maxScore,)/;
+  return text.replace(lineRe, function (full) {
+    const indent = indentOf(full.split(/\r?\n/).pop());
+    return full + eol + indent + "studentClass: last.studentClass || '',";
+  });
+}
+
+function addHistoryClass(text, eol) {
+  const marker = 'if (run.name) meta.push(esc(run.name));';
+  const index = text.indexOf(marker);
+  if (index < 0) return text;
+
+  const after = text.slice(index + marker.length);
+  if (/^\r?\n[ \t]*if \(run\.studentClass\)/.test(after)) return text;
+
+  const lineStart = text.lastIndexOf('\n', index) + 1;
+  const indent = indentOf(text.slice(lineStart));
+  const insertAt = index + marker.length;
+  return text.slice(0, insertAt) + eol + indent +
+    "if (run.studentClass) meta.push('Lớp ' + esc(run.studentClass));" + text.slice(insertAt);
 }
 
 function patch(text) {
@@ -152,6 +308,10 @@ function patch(text) {
     });
   }
 
+  output = upgradeClassLabel(output, eol);
+  output = upgradeStartBlock(output, eol);
+  output = insertClassSetup(output, eol);
+
   if (output.indexOf('ExamResultQueue.enqueue') < 0) {
     output = output.replace(SUBMIT_RE, function (full, g1, g2) {
       return submitBlock([full, g1, g2], eol);
@@ -159,8 +319,13 @@ function patch(text) {
   }
 
   output = insertQueueScript(output, eol);
+  output = insertClassOptionsScript(output, eol);
   output = addResultClass(output, eol);
+  output = addQueueClassFallback(output);
   output = addLastClass(output, eol);
+  output = addRetryClass(output, eol);
+  output = addRunClass(output, eol);
+  output = addHistoryClass(output, eol);
   return output;
 }
 
@@ -185,9 +350,19 @@ listExams().forEach(function (file) {
 
   const missing = [];
   if (updated.indexOf('result-queue.js') < 0) missing.push('script result-queue.js');
-  if (updated.indexOf('id="studentClass"') < 0) missing.push('ô nhập lớp');
+  if (updated.indexOf('class-options.js') < 0) missing.push('script class-options.js');
+  if (!/<select id="studentClass"/.test(updated)) missing.push('dropdown lớp');
+  if (updated.indexOf('id="studentClassOther"') < 0) missing.push('ô nhập lớp khác');
+  if (updated.indexOf('ExamClassOptions.setup') < 0) missing.push('khởi tạo dropdown lớp');
+  if (updated.indexOf('ExamClassOptions.read') < 0) missing.push('đọc lớp từ dropdown');
   if (updated.indexOf('ExamResultQueue.enqueue') < 0) missing.push('gọi enqueue');
   if (!/Vui lòng nhập họ tên/.test(updated)) missing.push('kiểm tra họ tên/lớp');
+  if (updated.indexOf('studentClass: state.current.studentClass || state.studentClass') < 0) {
+    missing.push('gửi lớp khi nộp');
+  }
+  if (updated.indexOf('studentClass: state.studentClass || last.studentClass') < 0) {
+    missing.push('giữ lớp khi làm lại');
+  }
 
   if (missing.length) {
     errors.push(relative + ': thiếu ' + missing.join(', '));

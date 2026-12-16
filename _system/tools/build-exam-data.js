@@ -19,7 +19,31 @@ const crypto = require('crypto');
 const ROOT = path.resolve(__dirname, '..', '..');
 const CATALOG_PATH = path.join(ROOT, 'assets', 'js', 'catalog.js');
 const OUT_PATH = path.join(ROOT, 'functions', '_lib', 'exam-data.js');
+const CONTENT_OUT_PATH = path.join(ROOT, 'functions', '_lib', 'question-content.js');
 const errors = [];
+
+// Khóa câu hỏi ổn định theo NỘI DUNG + ĐÁP ÁN (không phụ thuộc mã đề/thứ tự đề).
+// Cùng một câu xuất hiện ở nhiều đề hoặc lặp lại trong một đề sẽ có cùng key,
+// nên ngân hàng câu sai chỉ có một bản ghi/học sinh cho câu đó.
+function questionKeyOf(q) {
+  const canonical = {
+    type: String(q && q.type || ''),
+    question: String(q && q.question != null ? q.question : '').trim(),
+    options: Array.isArray(q && q.options) ? q.options.map(function (o) {
+      return String(o == null ? '' : o);
+    }) : [],
+    correct: Number.isInteger(q && q.correct) ? q.correct : null,
+    correctList: Array.isArray(q && q.correctList)
+      ? q.correctList.slice().sort(function (a, b) { return a - b; })
+      : null,
+    correctTF: Array.isArray(q && q.correctTF) ? q.correctTF.slice() : null,
+    correctAnswer: String(q && q.correctAnswer != null ? q.correctAnswer : '').trim(),
+    tfScoring: String(q && q.tfScoring ? q.tfScoring : '')
+  };
+  return crypto.createHash('sha256')
+    .update(JSON.stringify(canonical))
+    .digest('hex');
+}
 
 function fail(message) {
   errors.push(message);
@@ -108,6 +132,7 @@ try {
 
 const EXAMS = {};
 const EXAM_LIST = [];
+const QUESTION_SNAPSHOTS = {};
 
 if (library) {
   library.subjects.forEach(function (subject) {
@@ -179,6 +204,13 @@ if (library) {
         mode: EXAMS[exam.id].mode,
         minutes: EXAMS[exam.id].minutes
       });
+
+      QUESTION_SNAPSHOTS[exam.id] = questions.map(function (q) {
+        return {
+          key: questionKeyOf(q),
+          q: q
+        };
+      });
     });
   });
 }
@@ -203,17 +235,37 @@ if (errors.length) {
     'export const EXAMS = ' + JSON.stringify(EXAMS, null, 2) + ';\n\n' +
     'export const EXAM_LIST = ' + JSON.stringify(EXAM_LIST, null, 2) + ';\n';
 
+  const contentBanner = [
+    '/*',
+    ' * AUTO-GENERATED — không sửa tay.',
+    ' * Sinh bởi _system/tools/build-exam-data.js từ các file trong exams/.',
+    ' * Snapshot nội dung câu hỏi + khóa question_key dùng khi lưu câu sai.',
+    ' * File này chỉ dùng phía server (Pages Functions), không được trả ra API công khai.',
+    ' */',
+    ''
+  ].join('\n');
+  const contentModule = contentBanner +
+    'export const QUESTION_SNAPSHOTS = ' + JSON.stringify(QUESTION_SNAPSHOTS) + ';\n';
+
   if (process.argv.indexOf('--check') >= 0) {
     const current = fs.existsSync(OUT_PATH) ? fs.readFileSync(OUT_PATH, 'utf8') : '';
+    const currentContent = fs.existsSync(CONTENT_OUT_PATH)
+      ? fs.readFileSync(CONTENT_OUT_PATH, 'utf8')
+      : '';
     if (current !== content) {
       console.error('exam-data.js chưa đồng bộ. Chạy: node _system/tools/build-exam-data.js');
       process.exitCode = 1;
+    } else if (currentContent !== contentModule) {
+      console.error('question-content.js chưa đồng bộ. Chạy: node _system/tools/build-exam-data.js');
+      process.exitCode = 1;
     } else {
-      console.log('exam-data.js đồng bộ: ' + EXAM_LIST.length + ' đề.');
+      console.log('exam-data.js + question-content.js đồng bộ: ' + EXAM_LIST.length + ' đề.');
     }
   } else {
     fs.mkdirSync(path.dirname(OUT_PATH), { recursive: true });
     fs.writeFileSync(OUT_PATH, content, 'utf8');
-    console.log('Đã sinh ' + path.relative(ROOT, OUT_PATH) + ' (' + EXAM_LIST.length + ' đề).');
+    fs.writeFileSync(CONTENT_OUT_PATH, contentModule, 'utf8');
+    console.log('Đã sinh ' + path.relative(ROOT, OUT_PATH) + ' và ' +
+      path.relative(ROOT, CONTENT_OUT_PATH) + ' (' + EXAM_LIST.length + ' đề).');
   }
 }
