@@ -6,10 +6,13 @@
  *   node _system/tools/patch-exams.js --check
  *
  * Thay đổi:
- * - Thêm ô nhập lớp dạng dropdown dùng chung (kèm mục "Khác, nhập tay"),
- *   bắt buộc họ tên + lớp trước khi bắt đầu.
+ * - Thêm ô số thứ tự (STT) tự điền họ tên theo danh sách lớp 12A11
+ *   (assets/js/student-names.js); vẫn cho phép nhập họ tên thủ công.
+ * - Thêm ô nhập lớp dạng dropdown dùng chung (kèm mục "Khác, nhập tay",
+ *   mặc định 12A11), bắt buộc họ tên + lớp trước khi bắt đầu.
  * - Gọi ExamResultQueue.enqueue() khi nộp bài (không đổi cách chấm/localStorage).
- * - Nạp assets/js/class-options.js và assets/js/result-queue.js.
+ * - Nạp assets/js/student-names.js, assets/js/class-options.js và
+ *   assets/js/result-queue.js.
  *
  * Chạy lại nhiều lần không nhân đôi thay đổi.
  */
@@ -44,9 +47,19 @@ function classLabelBlock(eol, indent) {
   ].join(eol);
 }
 
+function studentNumberLabelBlock(eol, indent) {
+  const pad = indent + '    ';
+  return [
+    "'<label class=\"field\">Số thứ tự (STT)' +",
+    pad + '\'<input id="studentNumber" class="input" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="Nhập 1–45 để tự điền họ tên">\' +',
+    indent + "'</label>' +"
+  ].join(eol);
+}
+
 function labelBlock(eol, indent) {
   const pad = indent + '    ';
   return [
+    studentNumberLabelBlock(eol, indent),
     "'<label class=\"field\">Họ và tên' +",
     pad + '\'<input id="studentName" class="input" maxlength="80" autocomplete="off" placeholder="Nhập họ tên để hiện trên kết quả" value="\' + esc(state.name || \'\') + \'" required>\' +',
     indent + "'</label>' +",
@@ -151,6 +164,37 @@ function insertClassOptionsScript(text, eol) {
     text.slice(index);
 }
 
+function insertStudentNamesScript(text, eol) {
+  if (text.indexOf('student-names.js') >= 0) return text;
+  const anchors = [
+    '<script src="../../assets/js/class-options.js"></script>',
+    '<script src="../../assets/js/result-queue.js"></script>',
+    '<script>(function clientApp(buildOrder) {'
+  ];
+  for (let i = 0; i < anchors.length; i += 1) {
+    const index = text.indexOf(anchors[i]);
+    if (index >= 0) {
+      return text.slice(0, index) +
+        '<script src="../../assets/js/student-names.js"></script>' + eol +
+        text.slice(index);
+    }
+  }
+  return text;
+}
+
+// Nâng cấp các đề đã có form nhưng chưa có ô STT.
+function upgradeStudentNumberLabel(text, eol) {
+  if (text.indexOf('id="studentNumber"') >= 0) return text;
+  const marker = "'<label class=\"field\">Họ và tên' +";
+  const index = text.indexOf(marker);
+  if (index < 0) return text;
+  const lineStart = text.lastIndexOf('\n', index) + 1;
+  const indent = indentOf(text.slice(lineStart, index));
+  return text.slice(0, index) +
+    studentNumberLabelBlock(eol, indent) + eol + indent +
+    text.slice(index);
+}
+
 // Nâng cấp các đề đã có ô nhập lớp dạng <input> sang dropdown dùng chung.
 function upgradeClassLabel(text, eol) {
   return text.replace(OLD_CLASS_LABEL_RE, function (match, offset) {
@@ -178,6 +222,24 @@ function upgradeStartBlock(text, eol) {
     return pad + line;
   }).join(eol);
   return text.slice(0, lineStart) + replacement + text.slice(endPos);
+}
+
+// Gắn sự kiện tự điền họ tên khi nhập STT, ngay trước nút bắt đầu.
+function insertStudentNamesSetup(text, eol) {
+  if (text.indexOf('ExamStudentNames.setup') >= 0) return text;
+  const marker = "var btn = document.getElementById('startBtn');";
+  const index = text.indexOf(marker);
+  if (index < 0) return text;
+  const lineStart = text.lastIndexOf('\n', index) + 1;
+  const pad = indentOf(text.slice(lineStart, index));
+  const snippet = [
+    "var studentNumberEl = document.getElementById('studentNumber');",
+    "var studentNameEl = document.getElementById('studentName');",
+    "if (window.ExamStudentNames && typeof window.ExamStudentNames.setup === 'function') {",
+    "    window.ExamStudentNames.setup(studentNumberEl, studentNameEl);",
+    "}"
+  ].map(function (line) { return pad + line; }).join(eol);
+  return text.slice(0, lineStart) + snippet + eol + text.slice(lineStart);
 }
 
 // Dựng options và gắn sự kiện cho dropdown ngay sau khi render form bắt đầu.
@@ -308,9 +370,11 @@ function patch(text) {
     });
   }
 
+  output = upgradeStudentNumberLabel(output, eol);
   output = upgradeClassLabel(output, eol);
   output = upgradeStartBlock(output, eol);
   output = insertClassSetup(output, eol);
+  output = insertStudentNamesSetup(output, eol);
 
   if (output.indexOf('ExamResultQueue.enqueue') < 0) {
     output = output.replace(SUBMIT_RE, function (full, g1, g2) {
@@ -320,6 +384,7 @@ function patch(text) {
 
   output = insertQueueScript(output, eol);
   output = insertClassOptionsScript(output, eol);
+  output = insertStudentNamesScript(output, eol);
   output = addResultClass(output, eol);
   output = addQueueClassFallback(output);
   output = addLastClass(output, eol);
@@ -351,6 +416,9 @@ listExams().forEach(function (file) {
   const missing = [];
   if (updated.indexOf('result-queue.js') < 0) missing.push('script result-queue.js');
   if (updated.indexOf('class-options.js') < 0) missing.push('script class-options.js');
+  if (updated.indexOf('student-names.js') < 0) missing.push('script student-names.js');
+  if (updated.indexOf('id="studentNumber"') < 0) missing.push('ô số thứ tự');
+  if (updated.indexOf('ExamStudentNames.setup') < 0) missing.push('tự điền họ tên theo STT');
   if (!/<select id="studentClass"/.test(updated)) missing.push('dropdown lớp');
   if (updated.indexOf('id="studentClassOther"') < 0) missing.push('ô nhập lớp khác');
   if (updated.indexOf('ExamClassOptions.setup') < 0) missing.push('khởi tạo dropdown lớp');

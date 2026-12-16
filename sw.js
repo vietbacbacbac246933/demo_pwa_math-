@@ -21,7 +21,7 @@
    ================================================================== */
 'use strict';
 
-var CACHE_VERSION = 'v86';
+var CACHE_VERSION = 'v87';
 var CACHE_PREFIX = 'exam-library-';
 var CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 var LEGACY_CACHE_PREFIX = 'de-toan-thpt-pwa-';
@@ -44,6 +44,7 @@ var CORE_PATHS = [
   './assets/css/review.css',
   './assets/js/catalog.js',
   './assets/js/library.js',
+  './assets/js/student-names.js',
   './assets/js/class-options.js',
   './assets/js/result-queue.js',
   './assets/js/review.js',

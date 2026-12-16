@@ -98,7 +98,8 @@
 }
 .field input:focus,
 .field select:focus { outline: 2px solid rgba(67, 56, 202, .35); outline-offset: 1px; border-color: var(--brand); }
-.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.field-row { display: grid; grid-template-columns: minmax(96px, .55fr) minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; margin-top: 12px; align-items: end; }
+.field-number input { text-align: center; }
 .profile-form .field + .field-row { margin-top: 12px; }
 .profile-form .field:first-child { margin-bottom: 2px; }
 .profile-form .form-actions { margin-top: 12px; }

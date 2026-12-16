@@ -25,6 +25,7 @@
 
   var RQ = window.ExamResultQueue || null;
   var ClassOptions = window.ExamClassOptions || null;
+  var StudentNames = window.ExamStudentNames || null;
   var memStores = { bank: new Map(), outbox: new Map() };
   var dbPromise = null;
   var dbBroken = false;
@@ -85,6 +86,19 @@
     } else if (select) {
       select.focus();
     }
+  }
+
+  function setProfileNumberForName(name) {
+    var numberInput = $('profileNumber');
+    if (!numberInput) return;
+    if (!StudentNames || typeof StudentNames.numberOf !== 'function') {
+      numberInput.value = '';
+      return;
+    }
+    var className = readProfileClassValue();
+    var matchesClass = !StudentNames.CLASS_NAME || !className ||
+      className.toLowerCase() === String(StudentNames.CLASS_NAME).toLowerCase();
+    numberInput.value = matchesClass ? StudentNames.numberOf(name) : '';
   }
 
   function escapeHtml(value) {
@@ -2283,6 +2297,9 @@
     if (profileClass && ClassOptions && typeof ClassOptions.setup === 'function') {
       ClassOptions.setup(profileClass, profileClassOther, '');
     }
+    if (StudentNames && typeof StudentNames.setup === 'function') {
+      StudentNames.setup($('profileNumber'), $('profileName'));
+    }
 
     var profileForm = $('profileForm');
     if (profileForm) profileForm.addEventListener('submit', handleProfileSubmit);
@@ -2298,6 +2315,7 @@
         var nameInput = $('profileName');
         if (nameInput) nameInput.value = found.student_name;
         setProfileClassValue(found.student_class);
+        setProfileNumberForName(found.student_name);
         activateProfile(found);
       });
     }
@@ -2310,6 +2328,7 @@
         if (state.profileFormOpen && state.profile) {
           if (nameInput) nameInput.value = state.profile.student_name;
           setProfileClassValue(state.profile.student_class);
+          setProfileNumberForName(state.profile.student_name);
         }
         renderProfileUI();
         if (state.profileFormOpen && nameInput) nameInput.focus();
@@ -2320,7 +2339,9 @@
     if (newBtn) {
       newBtn.addEventListener('click', function () {
         var nameInput = $('profileName');
+        var numberInput = $('profileNumber');
         if (nameInput) nameInput.value = '';
+        if (numberInput) numberInput.value = '';
         setProfileClassValue('');
         var select = $('profileSelect');
         if (select) select.value = '';

@@ -62,6 +62,10 @@
         <select id="profileSelect"></select>
       </div>
       <div class="field-row">
+        <div class="field field-number">
+          <label for="profileNumber">Số thứ tự (STT)</label>
+          <input id="profileNumber" name="student_number" type="text" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="1–45" aria-describedby="profileNumberHint">
+        </div>
         <div class="field">
           <label for="profileName">Họ và tên</label>
           <input id="profileName" name="student_name" type="text" maxlength="80" autocomplete="name" placeholder="Ví dụ: Nguyễn Văn An" required>
@@ -72,6 +76,7 @@
           <input id="profileClassOther" name="student_class_other" type="text" maxlength="20" autocomplete="off" placeholder="Nhập lớp khác, ví dụ: 12A1" aria-label="Nhập lớp khác" hidden>
         </div>
       </div>
+      <p class="form-note" id="profileNumberHint">Nhập STT từ 1 đến 45 (lớp 12A11) để tự điền họ tên; vẫn có thể nhập hoặc sửa họ tên thủ công.</p>
       <div class="form-actions">
         <button type="submit" class="btn primary" id="profileSaveBtn">Lưu hồ sơ &amp; mở ngân hàng</button>
         <button type="button" class="btn ghost" id="profileNewBtn">Tạo hồ sơ mới</button>
@@ -248,6 +253,7 @@
   <div class="wrap noscript">Trang ôn tập cần JavaScript. Bạn vẫn có thể làm đề trong thư mục <code>exams/</code>.</div>
 </noscript>
 
+<script src="assets/js/student-names.js"></script>
 <script src="assets/js/class-options.js"></script>
 <script src="assets/js/result-queue.js"></script>
 <script src="assets/js/review.js"></script>

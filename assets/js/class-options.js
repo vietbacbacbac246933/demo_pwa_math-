@@ -21,10 +21,14 @@
   // DANH SÁCH LỚP DÙNG CHUNG — SỬA TẠI ĐÂY KHI ĐẦU NĂM HỌC
   // ================================================================
   var CLASS_OPTIONS = [
+    '12A11',
     '10A1', '10A2', '10A3', '10A4', '10A5', '10A6',
     '11A1', '11A2', '11A3', '11A4', '11A5', '11A6',
     '12A1', '12A2', '12A3', '12A4', '12A5', '12A6'
   ];
+  // Lớp mặc định khi chưa có giá trị (hồ sơ mới, đề mới). Hồ sơ cũ và lớp
+  // khác vẫn được giữ nguyên khi đã có giá trị truyền vào.
+  var DEFAULT_CLASS = '12A11';
   // ================================================================
 
   var OTHER_VALUE = '__other__';
@@ -54,7 +58,7 @@
   }
 
   function optionsHtml(selected) {
-    var raw = normalize(selected);
+    var raw = normalize(selected) || DEFAULT_CLASS;
     var matched = findListed(raw);
     var isOther = !!raw && !matched;
     var html = '<option value="">' + escapeHtml(PLACEHOLDER_LABEL) + '</option>';
@@ -79,7 +83,7 @@
 
   function setValue(select, other, value) {
     if (!select) return;
-    var raw = normalize(value);
+    var raw = normalize(value) || DEFAULT_CLASS;
     var matched = findListed(raw);
     var isOther = !!raw && !matched;
     select.innerHTML = optionsHtml(raw);
@@ -124,6 +128,7 @@
 
   var api = {
     CLASS_OPTIONS: CLASS_OPTIONS.slice(),
+    DEFAULT_CLASS: DEFAULT_CLASS,
     OTHER_VALUE: OTHER_VALUE,
     OTHER_LABEL: OTHER_LABEL,
     normalize: normalize,

@@ -144,12 +144,15 @@ listHtmlFiles(ROOT, []).forEach(function (abs) {
 });
 
 // 2. Tài nguyên dùng chung
-['index.html', 'manifest.webmanifest', 'sw.js', 'assets/css/library.css', 'assets/js/library.js', 'assets/js/catalog.js', 'assets/js/class-options.js', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png']
+['index.html', 'manifest.webmanifest', 'sw.js', 'assets/css/library.css', 'assets/css/review.css', 'assets/js/library.js', 'assets/js/catalog.js', 'assets/js/student-names.js', 'assets/js/class-options.js', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png']
   .forEach(function (file) {
     if (!exists(file)) fail('Thiếu file: ' + file);
   });
 if (exists('review.html') && read('review.html').indexOf('assets/js/class-options.js') < 0) {
   fail('review.html chưa nạp assets/js/class-options.js.');
+}
+if (exists('review.html') && read('review.html').indexOf('assets/js/student-names.js') < 0) {
+  fail('review.html chưa nạp assets/js/student-names.js.');
 }
 
 // 3. Manifest
@@ -177,6 +180,9 @@ if (sw && !/function isExamPath\b/.test(sw)) {
 }
 if (sw && sw.indexOf('./assets/js/class-options.js') < 0) {
   fail('sw.js chưa cache assets/js/class-options.js trong CORE_PATHS.');
+}
+if (sw && sw.indexOf('./assets/js/student-names.js') < 0) {
+  fail('sw.js chưa cache assets/js/student-names.js trong CORE_PATHS.');
 }
 
 // 5. Kết quả

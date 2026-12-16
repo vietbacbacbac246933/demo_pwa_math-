@@ -26,9 +26,12 @@ một file HTML độc lập, giữ nguyên câu hỏi, cách chấm và giao di
   theo token; dùng chung thiết bị/trình duyệt có thể mở được hồ sơ đã lưu (xem
   giới hạn ở mục API).
 - **Danh sách lớp dùng chung**: `assets/js/class-options.js` là nơi duy nhất sửa
-  danh sách lớp cho cả trang làm bài và `review.html`. Ô chọn lớp luôn có mục
-  **“Khác, nhập tay”** để nhập lớp ngoài danh sách; lớp lạ và hồ sơ cũ vẫn được
-  giữ nguyên, khớp qua chuẩn hóa.
+  danh sách lớp cho cả trang làm bài và `review.html`; mặc định chọn **12A11**.
+  Ô chọn lớp luôn có mục **“Khác, nhập tay”** để nhập lớp ngoài danh sách; lớp lạ
+  và hồ sơ cũ vẫn được giữ nguyên, khớp qua chuẩn hóa.
+- **Danh sách học sinh lớp 12A11 theo STT**: `assets/js/student-names.js` là nơi
+  duy nhất sửa roster (STT 1 = Đinh Quốc Anh, đủ 45 học sinh). Nhập STT ở trang
+  làm bài hoặc trang ôn tập sẽ tự điền họ tên; vẫn có thể nhập/sửa tay.
 - Không dùng R2, Supabase, Firebase, VPS, database ngoài hay Worker riêng.
 - Điểm do **máy chủ chấm lại** từ bộ đáp án chuẩn; điểm do trình duyệt gửi lên
   bị bỏ qua.
@@ -70,7 +73,8 @@ repository/                        # mở thư mục chỉ thấy 2 mục: Start
 │   ├── js/
 │   │   ├── catalog.js             # Danh mục đề — nơi cần sửa khi thêm đề
 │   │   ├── library.js             # Tìm kiếm, lọc, đăng ký PWA
-│   │   ├── class-options.js       # Danh sách lớp dùng chung (dropdown + Khác, nhập tay)
+│   │   ├── student-names.js       # Roster 12A11 theo STT (STT 1 = Đinh Quốc Anh)
+│   │   ├── class-options.js       # Danh sách lớp dùng chung (mặc định 12A11 + Khác, nhập tay)
 │   │   ├── result-queue.js        # Hàng đợi IndexedDB + hồ sơ học sinh + đồng bộ
 │   │   ├── review.js              # Ngân hàng câu sai, ôn thủ công/SRS, outbox
 │   │   └── teacher.js             # Đăng nhập, bảng kết quả, xuất CSV
@@ -650,21 +654,26 @@ luồng GitHub cho `de-toan-thpt.pages.dev`.
 1. Đặt file vào `exams/<môn>/de_<môn>_<số>.html`, giữ khối
    `<script id="quiz-data" type="application/json">` và đúng `id`.
 2. Thêm mục vào `assets/js/catalog.js`.
-3. Chạy `node _system/tools/patch-exams.js` để thêm dropdown lớp dùng chung + hàng đợi nộp bài.
+3. Chạy `node _system/tools/patch-exams.js` để thêm ô STT tự điền tên, dropdown lớp dùng chung + hàng đợi nộp bài.
 4. Chạy `node _system/tools/build-exam-data.js` để cập nhật bộ đáp án máy chủ.
 5. Chạy `node _system/tools/build-cache-manifest.js` để cập nhật hash đề.
 6. Chạy `node _system/tools/check-library.js`, `node _system/tools/test-scoring.js`,
    `node _system/tools/patch-exams.js --check`.
 7. Chạy `node _system/tools/bump-cache-version.js`.
 
-### Cập nhật danh sách lớp
+### Cập nhật danh sách lớp và danh sách học sinh
 
-Sửa mảng `CLASS_OPTIONS` ở đầu `assets/js/class-options.js` (chỉ sửa một nơi,
-dùng chung cho toàn bộ đề và `review.html`). Học sinh vẫn chọn
-**“Khác, nhập tay”** để nhập lớp không có trong danh sách; dữ liệu lớp cũ
-không bị đổi. Sau khi sửa danh sách, tăng `CACHE_VERSION` trong `sw.js` (hoặc
-chạy `node _system/tools/bump-cache-version.js`) trước khi deploy để PWA tải
-lại file mới.
+- Lớp: sửa mảng `CLASS_OPTIONS` ở đầu `assets/js/class-options.js` (chỉ sửa một
+  nơi, dùng chung cho toàn bộ đề và `review.html`). Lớp mặc định là `12A11`
+  (`DEFAULT_CLASS`); hồ sơ cũ và lớp khác vẫn giữ nguyên khi đã có giá trị.
+  Học sinh vẫn chọn **“Khác, nhập tay”** để nhập lớp không có trong danh sách.
+- Học sinh lớp 12A11 theo STT: sửa mảng `STUDENT_NAMES` ở đầu
+  `assets/js/student-names.js` (chỉ sửa một nơi). Phần tử đầu tiên là STT 1
+  (hiện là Đinh Quốc Anh); nhập STT hợp lệ sẽ tự điền họ tên ở cả đề thi và
+  trang ôn tập, không khóa nhập tay.
+- Sau khi sửa, tăng `CACHE_VERSION` trong `sw.js` (hoặc chạy
+  `node _system/tools/bump-cache-version.js`) trước khi deploy để PWA tải lại
+  file mới.
 
 > Mỗi thay đổi cấu trúc database phải là một file mới trong `_system/migrations/`.
 > Không sửa migration đã chạy trên môi trường thật.

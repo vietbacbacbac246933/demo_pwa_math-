@@ -125,9 +125,11 @@ không deploy thư mục gốc.
 
 Danh sách lớp trong dropdown dùng chung nằm duy nhất ở
 `assets/js/class-options.js` (được copy tự động cùng thư mục `assets/` và đã có
-trong `CORE_PATHS` của `sw.js`). Sau khi sửa danh sách, cần tăng `CACHE_VERSION`
-để PWA tải lại file mới; mục “Khác, nhập tay” vẫn cho phép nhập lớp ngoài danh
-sách.
+trong `CORE_PATHS` của `sw.js`; mặc định `12A11`). Danh sách học sinh lớp
+12A11 theo STT nằm duy nhất ở `assets/js/student-names.js` (STT 1 = Đinh Quốc
+Anh, tự điền họ tên khi nhập STT; vẫn sửa tay được). Sau khi sửa danh sách,
+cần tăng `CACHE_VERSION` để PWA tải lại file mới; mục “Khác, nhập tay” vẫn
+cho phép nhập lớp ngoài danh sách.
 
 Chỉ sửa đề đã có thì cứ nhấp đúp; script báo "Không tìm thấy đề mới nào" rồi
 vẫn cập nhật và deploy.
