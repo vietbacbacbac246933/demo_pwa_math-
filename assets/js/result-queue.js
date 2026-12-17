@@ -319,9 +319,9 @@
       'z-index:2147483000',
       'padding:12px 14px',
       'border-radius:12px',
-      'box-shadow:0 12px 34px rgba(15,23,42,.22)',
-      'color:#fff',
-      'background:#334155',
+      'box-shadow:0 12px 34px rgba(var(--ink-rgb, 23, 32, 51), .22)',
+      'color:var(--card)',
+      'background:var(--ink-soft, #334155)',
       'font:600 14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif',
       'display:none'
     ].join(';');
@@ -338,10 +338,10 @@
     if (!document.body) return;
     var el = ensureToast();
     var colors = {
-      pending: '#b45309',
-      success: '#15803d',
-      error: '#b91c1c',
-      info: '#334155'
+      pending: 'var(--warn)',
+      success: 'var(--ok)',
+      error: 'var(--bad)',
+      info: 'var(--ink-soft, #334155)'
     };
     el.style.background = colors[kind] || colors.info;
     el.textContent = '';
@@ -359,8 +359,8 @@
         'border:0',
         'border-radius:8px',
         'padding:6px 10px',
-        'background:rgba(255,255,255,.2)',
-        'color:#fff',
+        'background:rgba(var(--white-rgb, 255, 255, 255), .2)',
+        'color:var(--card)',
         'font:inherit',
         'cursor:pointer'
       ].join(';');
@@ -379,7 +379,7 @@
       'margin-left:8px',
       'border:0',
       'background:transparent',
-      'color:#fff',
+      'color:var(--card)',
       'font-size:18px',
       'line-height:1',
       'cursor:pointer'

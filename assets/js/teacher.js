@@ -25,7 +25,7 @@
   function setStatus(text, isError) {
     if (!els.dashboardStatus) return;
     els.dashboardStatus.textContent = text || '';
-    els.dashboardStatus.style.color = isError ? '#b91c1c' : '';
+    els.dashboardStatus.style.color = isError ? 'var(--bad)' : '';
   }
 
   function showLogin() {
@@ -480,7 +480,7 @@
       showLogin();
       return;
     }
-    target.style.color = '#b91c1c';
+    target.style.color = 'var(--bad)';
     target.textContent = error.message || 'Không xóa được dữ liệu.';
   }
 
@@ -533,7 +533,7 @@
     var mode = scope.exam_id || scope.student_class ? 'filter' : 'all';
 
     if (els.deleteConfirm.value.trim() !== phrase) {
-      els.deletePreview.style.color = '#b91c1c';
+      els.deletePreview.style.color = 'var(--bad)';
       els.deletePreview.textContent = 'Gõ đúng "' + phrase + '" để xác nhận.';
       return;
     }

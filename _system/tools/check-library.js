@@ -144,7 +144,7 @@ listHtmlFiles(ROOT, []).forEach(function (abs) {
 });
 
 // 2. Tài nguyên dùng chung
-['index.html', 'manifest.webmanifest', 'sw.js', 'assets/css/library.css', 'assets/css/review.css', 'assets/js/library.js', 'assets/js/catalog.js', 'assets/js/student-names.js', 'assets/js/class-options.js', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png']
+['index.html', 'manifest.webmanifest', 'sw.js', 'assets/css/palette.css', 'assets/css/library.css', 'assets/css/review.css', 'assets/js/library.js', 'assets/js/catalog.js', 'assets/js/student-names.js', 'assets/js/class-options.js', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png']
   .forEach(function (file) {
     if (!exists(file)) fail('Thiếu file: ' + file);
   });

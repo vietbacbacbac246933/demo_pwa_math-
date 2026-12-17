@@ -21,7 +21,7 @@
    ================================================================== */
 'use strict';
 
-var CACHE_VERSION = 'v90';
+var CACHE_VERSION = 'v91';
 var CACHE_PREFIX = 'exam-library-';
 var CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 var LEGACY_CACHE_PREFIX = 'de-toan-thpt-pwa-';
@@ -40,6 +40,7 @@ var CORE_PATHS = [
   './index.html',
   './review.html',
   './manifest.webmanifest',
+  './assets/css/palette.css',
   './assets/css/library.css',
   './assets/css/review.css',
   './assets/js/catalog.js',
@@ -58,6 +59,7 @@ var CORE_PATHS = [
 var CRITICAL_PATHS = [
   './',
   './index.html',
+  './assets/css/palette.css',
   './assets/css/library.css',
   './assets/js/catalog.js',
   './assets/js/library.js'

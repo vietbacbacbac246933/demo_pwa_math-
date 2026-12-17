@@ -1,0 +1,65 @@
+/* ==================================================================
+   Bảng màu dùng chung cho toàn website
+   - 1 màu thương hiệu (indigo)
+   - 1 màu nhấn (hổ phách, đồng thời dùng cho trạng thái cảnh báo)
+   - Bộ màu trung tính (nền, chữ, đường viền)
+   - Màu trạng thái thành công / lỗi
+   Mọi màu sắc trong giao diện nên tham chiếu các biến dưới đây.
+   ================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* Thương hiệu */
+  --brand: #4338ca;
+  --brand-dark: #312e81;
+  --brand-soft: #eef0ff;
+  --brand-border: #d8dcff;
+  --brand-ring: #c7d2fe;
+  --brand-rgb: 67, 56, 202;
+
+  /* Màu nhấn (cũng là màu cảnh báo / đến hạn) */
+  --accent: #b45309;
+  --accent-dark: #7c4a03;
+  --accent-soft: #fff6e5;
+  --accent-border: #f6d9a8;
+  --accent-rgb: 180, 83, 9;
+
+  /* Trung tính */
+  --bg: #eef2f8;
+  --card: #ffffff;
+  --surface: #f8faff;
+  --surface-2: #f4f6fb;
+  --control: #eef1f7;
+  --control-hover: #e2e7f1;
+  --ink: #172033;
+  --ink-soft: #334155;
+  --muted: #5b6577;
+  --line: #dbe2ee;
+  --line-strong: #c9d3e6;
+  --ink-rgb: 23, 32, 51;
+  --white-rgb: 255, 255, 255;
+  --black-rgb: 0, 0, 0;
+
+  /* Trạng thái thành công */
+  --ok: #15803d;
+  --ok-dark: #166534;
+  --ok-soft: #e8f7ee;
+  --ok-border: #b8e5c6;
+
+  /* Trạng thái lỗi */
+  --bad: #b91c1c;
+  --bad-dark: #991b1b;
+  --bad-soft: #fef2f2;
+  --bad-border: #fca5a5;
+
+  /* Bí danh cảnh báo trỏ về màu nhấn */
+  --warn: var(--accent);
+  --warn-dark: var(--accent-dark);
+  --warn-soft: var(--accent-soft);
+  --warn-border: var(--accent-border);
+
+  /* Đổ bóng dùng màu trung tính */
+  --shadow: 0 10px 30px rgba(var(--ink-rgb), .08);
+  --shadow-lg: 0 18px 44px rgba(var(--ink-rgb), .14);
+}

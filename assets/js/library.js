@@ -11,14 +11,15 @@
   var CATALOG_MISSING = !LIB || !Array.isArray(LIB.subjects);
   if (CATALOG_MISSING) LIB = { subjects: [] };
   var SUBJECTS = LIB.subjects;
+  // M?u nh?n theo m?n l?y t? b?ng m?u chung (assets/css/palette.css)
   var ACCENTS = {
-    toan: { color: '#4338ca', soft: '#eef0ff' },
-    sinh: { color: '#15803d', soft: '#e8f7ee' },
-    van: { color: '#b45309', soft: '#fff6e5' },
-    anh: { color: '#0f766e', soft: '#e6f7f4' },
-    ly: { color: '#0369a1', soft: '#e5f4fd' },
-    hoa: { color: '#be123c', soft: '#ffe9ef' },
-    su: { color: '#6d28d9', soft: '#f2eefe' }
+    toan: { color: 'var(--brand)', soft: 'var(--brand-soft)' },
+    sinh: { color: 'var(--ok)', soft: 'var(--ok-soft)' },
+    van: { color: 'var(--accent)', soft: 'var(--accent-soft)' },
+    anh: { color: 'var(--accent-dark)', soft: 'var(--accent-soft)' },
+    ly: { color: 'var(--brand-dark)', soft: 'var(--brand-soft)' },
+    hoa: { color: 'var(--bad)', soft: 'var(--bad-soft)' },
+    su: { color: 'var(--ok-dark)', soft: 'var(--ok-soft)' }
   };
 
   var state = { query: '', subject: 'all' };
