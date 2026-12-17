@@ -30,7 +30,7 @@ một file HTML độc lập, giữ nguyên câu hỏi, cách chấm và giao di
   Ô chọn lớp luôn có mục **“Khác, nhập tay”** để nhập lớp ngoài danh sách; lớp lạ
   và hồ sơ cũ vẫn được giữ nguyên, khớp qua chuẩn hóa.
 - **Danh sách học sinh lớp 12A11 theo STT**: `assets/js/student-names.js` là nơi
-  duy nhất sửa roster (STT 1 = Đinh Quốc Anh, đủ 45 học sinh). Nhập STT ở trang
+  duy nhất sửa roster (STT 1 = Đinh Quốc Anh, đủ 46 học sinh). Nhập STT ở trang
   làm bài hoặc trang ôn tập sẽ tự điền họ tên; vẫn có thể nhập/sửa tay.
 - Không dùng R2, Supabase, Firebase, VPS, database ngoài hay Worker riêng.
 - Điểm do **máy chủ chấm lại** từ bộ đáp án chuẩn; điểm do trình duyệt gửi lên

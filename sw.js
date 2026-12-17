@@ -21,7 +21,7 @@
    ================================================================== */
 'use strict';
 
-var CACHE_VERSION = 'v87';
+var CACHE_VERSION = 'v88';
 var CACHE_PREFIX = 'exam-library-';
 var CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 var LEGACY_CACHE_PREFIX = 'de-toan-thpt-pwa-';

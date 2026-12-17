@@ -4,21 +4,21 @@
  * Đề chỉ được tải khi học sinh mở (cache lười), không tải trước.
  */
 self.EXAM_REVS = {
-  "exams/hoa/de_hoa_01.html": "2b9d57737d7abe03",
-  "exams/ly/de_ly_01.html": "ed6f523681a4dd7c",
-  "exams/sinh/de_sinh_07.html": "8ee22d6b473b7c38",
-  "exams/sinh/de_sinh_09.html": "dcc1c2612b9fcf0f",
-  "exams/sinh/de_sinh_12.html": "5e55ee7107bf4e19",
-  "exams/sinh/de_sinh_14.html": "7d0f8716a661198f",
-  "exams/sinh/de_sinh_15.html": "5f957ae274551fd6",
-  "exams/sinh/de_sinh_16.html": "1039023f8765be70",
-  "exams/sinh/de_sinh_17.html": "40d283ab1937797a",
-  "exams/sinh/de_sinh_18.html": "ccfe24053a98508f",
-  "exams/sinh/de_sinh_19.html": "24a3357a2fe203e8",
-  "exams/su/de_su_01.html": "eb448451e04cd1d5",
-  "exams/su/de_su_02.html": "654aff2584f67c0c",
-  "exams/su/de_su_03.html": "a36d7f37224767dd",
-  "exams/su/de_su_04.html": "06e48407de8076eb",
-  "exams/su/de_su_09.html": "e4a66d184927dff6",
-  "exams/toan/de_toan_02.html": "c2b9b30449fff41a"
+  "exams/hoa/de_hoa_01.html": "03599fa5c885be39",
+  "exams/ly/de_ly_01.html": "56868d66288d23de",
+  "exams/sinh/de_sinh_07.html": "754c46214a455551",
+  "exams/sinh/de_sinh_09.html": "5fa941a2bcfb951c",
+  "exams/sinh/de_sinh_12.html": "656e6007874b1874",
+  "exams/sinh/de_sinh_14.html": "1d5f6eecb5b099ad",
+  "exams/sinh/de_sinh_15.html": "4cac3ca9a4249211",
+  "exams/sinh/de_sinh_16.html": "83f85371fc3fb540",
+  "exams/sinh/de_sinh_17.html": "f436bc56d760dab2",
+  "exams/sinh/de_sinh_18.html": "f0705d0f3374feca",
+  "exams/sinh/de_sinh_19.html": "3cc98b530401d769",
+  "exams/su/de_su_01.html": "e3b4ba34492a9522",
+  "exams/su/de_su_02.html": "8c7ada8b2129363c",
+  "exams/su/de_su_03.html": "f8db170c67460aa7",
+  "exams/su/de_su_04.html": "933c8fc41ba4363d",
+  "exams/su/de_su_09.html": "e3672b89690ffe63",
+  "exams/toan/de_toan_02.html": "27e208b84a5cf81d"
 };

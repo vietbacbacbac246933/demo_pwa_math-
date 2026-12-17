@@ -24,6 +24,20 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..', '..');
 const CHECK = process.argv.indexOf('--check') >= 0;
 
+function studentCount() {
+  try {
+    const source = fs.readFileSync(path.join(ROOT, 'assets/js/student-names.js'), 'utf8');
+    const block = source.match(/var STUDENT_NAMES = \[([\s\S]*?)\];/);
+    if (!block) return 0;
+    return (block[1].match(/^\s*'[^']*',?\s*$/gm) || []).length;
+  } catch (error) {
+    return 0;
+  }
+}
+
+const STUDENT_COUNT = studentCount();
+const STUDENT_NUMBER_PLACEHOLDER = 'Nhập 1–' + (STUDENT_COUNT || '?') + ' để tự điền họ tên';
+
 function eolOf(text) {
   return text.indexOf('\r\n') >= 0 ? '\r\n' : '\n';
 }
@@ -51,7 +65,7 @@ function studentNumberLabelBlock(eol, indent) {
   const pad = indent + '    ';
   return [
     "'<label class=\"field\">Số thứ tự (STT)' +",
-    pad + '\'<input id="studentNumber" class="input" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="Nhập 1–45 để tự điền họ tên">\' +',
+    pad + '\'<input id="studentNumber" class="input" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="' + STUDENT_NUMBER_PLACEHOLDER + '">\' +',
     indent + "'</label>' +"
   ].join(eol);
 }
@@ -180,6 +194,11 @@ function insertStudentNamesScript(text, eol) {
     }
   }
   return text;
+}
+
+// Cập nhật giới hạn STT trong placeholder khi danh sách học sinh thay đổi.
+function updateStudentNumberPlaceholder(text) {
+  return text.replace(/Nhập 1–\d+ để tự điền họ tên/g, STUDENT_NUMBER_PLACEHOLDER);
 }
 
 // Nâng cấp các đề đã có form nhưng chưa có ô STT.
@@ -371,6 +390,7 @@ function patch(text) {
   }
 
   output = upgradeStudentNumberLabel(output, eol);
+  output = updateStudentNumberPlaceholder(output);
   output = upgradeClassLabel(output, eol);
   output = upgradeStartBlock(output, eol);
   output = insertClassSetup(output, eol);
