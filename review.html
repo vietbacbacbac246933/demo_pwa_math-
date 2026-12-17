@@ -88,8 +88,24 @@
   <div id="appContent" hidden>
     <p class="offline-note" id="offlineNote" role="status" aria-live="polite">Đang tải ngân hàng câu sai…</p>
 
-    <section class="stats-card" aria-label="Thống kê ngân hàng câu sai">
-      <div class="stats-grid" id="statsGrid"></div>
+    <section class="dashboard-card" id="learningDashboard" aria-labelledby="dashboardTitle" aria-busy="true">
+      <div class="dashboard-head">
+        <div>
+          <p class="eyebrow">Learning Dashboard</p>
+          <h2 id="dashboardTitle">Tiến bộ học tập</h2>
+          <p class="panel-sub" id="dashboardSub">Đang tải dữ liệu học tập…</p>
+        </div>
+        <button type="button" class="btn ghost small" id="dashboardRefresh">Làm mới</button>
+      </div>
+      <div class="dashboard-primary">
+        <div class="dash-focus">
+          <span class="dash-kicker">Cần ôn hôm nay</span>
+          <strong class="dash-number" id="dashDue">—</strong>
+          <span class="dash-note" id="dashDueNote">Đang tải…</span>
+          <button type="button" class="btn primary small" id="dashboardStartSrs">Ôn ngay</button>
+        </div>
+        <div class="stats-grid" id="statsGrid" aria-live="polite"></div>
+      </div>
       <div class="progress-wrap">
         <div class="progress-label"><span>Tiến độ ghi nhớ</span><strong id="progressText">0%</strong></div>
         <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressTrack">
@@ -97,18 +113,39 @@
         </div>
         <p class="muted small-text" id="statsDetail"></p>
       </div>
+      <div class="dashboard-grid">
+        <article class="dash-card">
+          <h3>Độ chính xác gần đây</h3>
+          <div class="dash-body" id="dashboardAccuracy"><p class="muted small-text">Đang tải…</p></div>
+        </article>
+        <article class="dash-card">
+          <h3>Môn cần chú ý</h3>
+          <div class="dash-body" id="dashboardWeak"><p class="muted small-text">Đang tải…</p></div>
+        </article>
+        <article class="dash-card">
+          <h3>Hoạt động gần đây</h3>
+          <div class="dash-body" id="dashboardActivity"><p class="muted small-text">Đang tải…</p></div>
+        </article>
+      </div>
     </section>
 
     <nav class="tabs" id="tabs" role="tablist" aria-label="Khu vực ôn tập">
-      <button type="button" class="tab" role="tab" data-tab="bank" aria-selected="true" id="tab-bank">Ngân hàng câu sai</button>
-      <button type="button" class="tab" role="tab" data-tab="manual" aria-selected="false" id="tab-manual">Ôn thủ công</button>
-      <button type="button" class="tab" role="tab" data-tab="srs" aria-selected="false" id="tab-srs">Ôn theo lịch (SRS)</button>
-      <button type="button" class="tab" role="tab" data-tab="history" aria-selected="false" id="tab-history">Lịch sử ôn tập</button>
+      <button type="button" class="tab" role="tab" data-tab="bank" aria-selected="true" aria-controls="panel-bank" tabindex="0" id="tab-bank">Ngân hàng câu sai</button>
+      <button type="button" class="tab" role="tab" data-tab="manual" aria-selected="false" aria-controls="panel-manual" tabindex="-1" id="tab-manual">Ôn thủ công</button>
+      <button type="button" class="tab" role="tab" data-tab="srs" aria-selected="false" aria-controls="panel-srs" tabindex="-1" id="tab-srs">Ôn theo lịch (SRS)</button>
+      <button type="button" class="tab" role="tab" data-tab="history" aria-selected="false" aria-controls="panel-history" tabindex="-1" id="tab-history">Lịch sử ôn tập</button>
     </nav>
 
-    <section class="tab-panel" id="panel-bank" role="tabpanel" aria-labelledby="tab-bank">
+    <section class="tab-panel" id="panel-bank" role="tabpanel" aria-labelledby="tab-bank" tabindex="0">
       <div class="panel">
         <div class="filters-grid">
+          <div class="field field-search">
+            <label for="bankSearch">Tìm kiếm câu hỏi</label>
+            <div class="search-input-wrap">
+              <input id="bankSearch" type="search" autocomplete="off" placeholder="Nhập nội dung câu, đáp án hoặc tên đề…">
+              <button type="button" class="search-clear" id="bankSearchClear" aria-label="Xóa từ khóa tìm kiếm" hidden>×</button>
+            </div>
+          </div>
           <div class="field">
             <label for="bankSubject">Môn học</label>
             <select id="bankSubject"><option value="">Tất cả môn</option></select>
@@ -145,13 +182,14 @@
         </div>
         <div id="bankList" class="question-list"></div>
         <div class="empty" id="bankEmpty" hidden>
-          <p class="empty-title">Chưa có câu sai phù hợp</p>
-          <p>Hãy làm một đề và nộp bài để câu sai được tự động lưu vào ngân hàng, hoặc đổi bộ lọc.</p>
+          <p class="empty-title" id="bankEmptyTitle">Chưa có câu sai phù hợp</p>
+          <p id="bankEmptyText">Hãy làm một đề và nộp bài để câu sai được tự động lưu vào ngân hàng, hoặc đổi bộ lọc.</p>
+          <button type="button" class="btn ghost small" id="bankEmptyReset" hidden>Xóa bộ lọc &amp; từ khóa</button>
         </div>
       </div>
     </section>
 
-    <section class="tab-panel" id="panel-manual" role="tabpanel" aria-labelledby="tab-manual" hidden>
+    <section class="tab-panel" id="panel-manual" role="tabpanel" aria-labelledby="tab-manual" tabindex="0" hidden>
       <div class="panel" id="manualSetup">
         <h2>Ôn thủ công</h2>
         <p class="panel-sub">Chọn câu từ ngân hàng câu sai để luyện lại. Câu trả lời được chấm ngay và lưu vào lịch sử; lịch SRS không thay đổi ở chế độ này.</p>
@@ -190,7 +228,7 @@
       <div id="manualSession" class="session-slot"></div>
     </section>
 
-    <section class="tab-panel" id="panel-srs" role="tabpanel" aria-labelledby="tab-srs" hidden>
+    <section class="tab-panel" id="panel-srs" role="tabpanel" aria-labelledby="tab-srs" tabindex="0" hidden>
       <div class="panel" id="srsSetup">
         <h2>Ôn theo lịch (Spaced Repetition)</h2>
         <p class="panel-sub">Chọn các câu <strong>đến hạn / quá hạn</strong> và/hoặc <strong>câu mới</strong>. Sau khi trả lời, bạn tự đánh giá Again / Hard / Good (nếu trả lời sai, lịch luôn tính như Again). Một lần đúng chưa đủ để đánh dấu đã ghi nhớ.</p>
@@ -221,7 +259,7 @@
       <div id="srsSession" class="session-slot"></div>
     </section>
 
-    <section class="tab-panel" id="panel-history" role="tabpanel" aria-labelledby="tab-history" hidden>
+    <section class="tab-panel" id="panel-history" role="tabpanel" aria-labelledby="tab-history" tabindex="0" hidden>
       <div class="panel">
         <div class="panel-head">
           <div>

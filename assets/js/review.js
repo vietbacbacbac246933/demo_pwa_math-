@@ -19,14 +19,16 @@
   var MAX_BANK_ITEMS = 500;
   var PAGE_SIZE = 100;
   var DB_NAME = 'exam-review-offline';
-  var DB_VERSION = 1;
+  var DB_VERSION = 2;
   var STORE_BANK = 'bank';
   var STORE_OUTBOX = 'outbox';
+  var STORE_SESSIONS = 'sessions';
+  var SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
   var RQ = window.ExamResultQueue || null;
   var ClassOptions = window.ExamClassOptions || null;
   var StudentNames = window.ExamStudentNames || null;
-  var memStores = { bank: new Map(), outbox: new Map() };
+  var memStores = { bank: new Map(), outbox: new Map(), sessions: new Map() };
   var dbPromise = null;
   var dbBroken = false;
   var flushingOutbox = false;
@@ -40,18 +42,25 @@
     items: [],
     stats: { total: 0, due: 0, overdue: 0, new: 0, learning: 0, review: 0, mastered: 0 },
     facets: { subjects: [], exams: [] },
+    serverStats: null,
+    serverFacets: null,
+    serverTotal: 0,
+    bankPartial: false,
     bankLoaded: false,
     bankFromCache: false,
     bankLoadSeq: 0,
     pendingCount: 0,
+    failedCount: 0,
     offline: false,
     lastSyncAt: 0,
     randomSeed: Date.now(),
     activeTab: 'bank',
-    bankFilters: { subject_id: '', exam_id: '', status: 'all', sort: 'wrong_count' },
+    bankFilters: { search: '', subject_id: '', exam_id: '', status: 'all', sort: 'wrong_count' },
     manualFilters: { subject_id: '', exam_id: '', count: '10', sort: 'wrong_count' },
     manualSession: null,
     srsSession: null,
+    searchTimer: 0,
+    savedSessions: { manual: null, srs: null },
     history: { sessions: null, events: null, error: '', loaded: false }
   };
 
@@ -190,6 +199,9 @@
         if (!db.objectStoreNames.contains(STORE_OUTBOX)) {
           db.createObjectStore(STORE_OUTBOX, { keyPath: 'event_id' });
         }
+        if (!db.objectStoreNames.contains(STORE_SESSIONS)) {
+          db.createObjectStore(STORE_SESSIONS, { keyPath: 'session_key' });
+        }
       };
       request.onsuccess = function () { resolve(request.result); };
       request.onerror = function () { reject(request.error || new Error('Không mở được IndexedDB')); };
@@ -201,7 +213,9 @@
   }
 
   function storeKey(storeName, value) {
-    return storeName === STORE_BANK ? value.student_token : value.event_id;
+    if (storeName === STORE_BANK) return value.student_token;
+    if (storeName === STORE_SESSIONS) return value.session_key;
+    return value.event_id;
   }
 
   function memPut(storeName, value) {
@@ -260,6 +274,99 @@
         tx.onabort = function () { resolve(false); };
       });
     }).catch(function () { return false; });
+  }
+
+  // ---------------- Lưu / khôi phục phiên ôn tập ----------------
+  function sessionStoreKey(mode, token) {
+    return String(token || '') + ':' + (mode === 'srs' ? 'srs' : 'manual');
+  }
+
+  function saveSession(mode) {
+    var session = state[mode === 'srs' ? 'srsSession' : 'manualSession'];
+    if (!session || !state.profile) return Promise.resolve();
+    var snapshot = cloneJson(session);
+    if (!snapshot) return Promise.resolve();
+    if (snapshot.phase === 'checking') {
+      snapshot.phase = 'answering';
+      snapshot.currentAnswer = null;
+      snapshot.currentGrading = null;
+      snapshot.currentEventId = null;
+      snapshot.currentQueued = false;
+      snapshot.error = '';
+    } else if (snapshot.phase === 'submitting') {
+      snapshot.phase = 'rating';
+      snapshot.ratingBusy = false;
+    }
+    if (snapshot.phase === 'summary') {
+      return deleteSavedSession(mode, state.profile);
+    }
+    var now = Date.now();
+    snapshot.saved_at = now;
+    var record = {
+      session_key: sessionStoreKey(mode, state.profile.student_token),
+      student_token: state.profile.student_token,
+      mode: mode === 'srs' ? 'srs' : 'manual',
+      session: snapshot,
+      saved_at: now
+    };
+    return putStore(STORE_SESSIONS, record);
+  }
+
+  function deleteSavedSession(mode, profile) {
+    var target = profile || state.profile;
+    if (!target) return Promise.resolve();
+    return deleteStore(STORE_SESSIONS, sessionStoreKey(mode, target.student_token));
+  }
+
+  function saveActiveSessionsToStorage() {
+    ['manual', 'srs'].forEach(function (mode) {
+      saveSession(mode);
+    });
+  }
+
+  function restoreSavedSessions(profile) {
+    if (!profile) return Promise.resolve();
+    var token = profile.student_token;
+    return getAllStore(STORE_SESSIONS).then(function (records) {
+      if (!state.profile || state.profile.student_token !== token) return;
+      var now = Date.now();
+      (records || []).forEach(function (record) {
+        if (!record || record.student_token !== token) return;
+        var mode = record.mode === 'srs' ? 'srs' : (record.mode === 'manual' ? 'manual' : '');
+        if (!mode) return;
+        var session = record.session;
+        var slotKey = mode === 'manual' ? 'manualSession' : 'srsSession';
+        if (!session || !Array.isArray(session.items) || !session.items.length ||
+            session.phase === 'summary' || (now - Number(record.saved_at || 0)) > SESSION_TTL_MS) {
+          deleteSavedSession(mode, profile);
+          return;
+        }
+        if (state[slotKey]) return;
+        if (session.phase === 'checking') {
+          session.phase = 'answering';
+          session.currentAnswer = null;
+          session.currentGrading = null;
+          session.currentEventId = null;
+          session.currentQueued = false;
+          session.error = 'Phiên được khôi phục — câu này chưa được ghi nhận, vui lòng trả lời lại.';
+        } else if (session.phase === 'submitting') {
+          session.phase = 'rating';
+          session.ratingBusy = false;
+          session.error = 'Phiên được khôi phục — vui lòng chọn lại mức đánh giá.';
+        }
+        if (['answering', 'rating', 'feedback'].indexOf(session.phase) < 0) session.phase = 'answering';
+        if (!Number.isInteger(session.index) || session.index < 0) session.index = 0;
+        if (session.index >= session.items.length) session.index = 0;
+        if (!Array.isArray(session.results)) session.results = [];
+        session.items.forEach(ensureItemStatus);
+        session.ratingBusy = false;
+        state[slotKey] = session;
+        var setup = $(mode === 'manual' ? 'manualSetup' : 'srsSetup');
+        if (setup) setup.hidden = true;
+        renderSession(mode);
+        setNote('Đã khôi phục phiên ôn tập đang làm. Bạn có thể tiếp tục hoặc bấm “Hủy phiên” để bắt đầu phiên mới.', 'ok');
+      });
+    }).catch(function () {});
   }
 
   // ---------------- Gọi API ----------------
@@ -407,9 +514,42 @@
     }
   }
 
+  function hasActiveSession() {
+    return ['manualSession', 'srsSession'].some(function (name) {
+      var session = state[name];
+      return !!(session && session.phase !== 'summary');
+    });
+  }
+
+  function confirmSwitchProfile(targetToken) {
+    if (!state.profile || state.profile.student_token === targetToken) return true;
+    if (!hasActiveSession()) return true;
+    try {
+      return window.confirm('Bạn đang có phiên ôn tập chưa hoàn thành. Đổi hồ sơ sẽ tạm dừng phiên này (tiến độ đã được lưu để tiếp tục sau). Tiếp tục?');
+    } catch (error) {
+      return true;
+    }
+  }
+
+  // Khóa định danh (lớp|họ tên) giống assets/js/result-queue.js để tìm hồ sơ
+  // đã lưu trước khi tạo mới — tránh ghi localStorage khi người dùng bấm Hủy.
+  function profileIdentityKey(name, className) {
+    function norm(value) {
+      return String(value == null ? '' : value)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/gi, 'd')
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+    return norm(className) + '|' + norm(name);
+  }
+
   function clearActiveSessions() {
     state.manualSession = null;
     state.srsSession = null;
+    state.savedSessions = { manual: null, srs: null };
     var ms = $('manualSession');
     var ss = $('srsSession');
     var mSetup = $('manualSetup');
@@ -422,15 +562,21 @@
 
   function activateProfile(profile) {
     if (!profile) return;
+    saveActiveSessionsToStorage();
     state.profile = profile;
     state.profileFormOpen = false;
     state.bankLoadSeq = (state.bankLoadSeq || 0) + 1;
     state.items = [];
     state.stats = { total: 0, due: 0, overdue: 0, new: 0, learning: 0, review: 0, mastered: 0 };
     state.facets = { subjects: [], exams: [] };
+    state.serverStats = null;
+    state.serverFacets = null;
+    state.serverTotal = 0;
+    state.bankPartial = false;
     state.bankLoaded = false;
     state.bankFromCache = false;
     state.pendingCount = 0;
+    state.failedCount = 0;
     state.offline = false;
     state.lastSyncAt = 0;
     state.history = { sessions: null, events: null, error: '', loaded: false };
@@ -450,26 +596,35 @@
     renderFacetsAndFilters();
     ready.then(function () {
       if (state.profile && state.profile.student_token === p.student_token) {
-        return loadBank({ forceNetwork: true });
+        return loadBank({ forceNetwork: true }).then(function () {
+          if (state.profile && state.profile.student_token === p.student_token) {
+            return restoreSavedSessions(p);
+          }
+          return null;
+        });
       }
       return null;
     });
   }
 
   function resetInputsForProfile() {
+    var bankSearch = $('bankSearch');
+    var bankSearchClear = $('bankSearchClear');
     var bankSubject = $('bankSubject');
     var bankExam = $('bankExam');
     var bankStatus = $('bankStatus');
     var bankSort = $('bankSort');
     var mSub = $('manualSubject');
     var mExam = $('manualExam');
+    if (bankSearch) bankSearch.value = '';
+    if (bankSearchClear) bankSearchClear.hidden = true;
     if (bankSubject) bankSubject.value = '';
     if (bankExam) bankExam.value = '';
     if (bankStatus) bankStatus.value = 'all';
     if (bankSort) bankSort.value = 'wrong_count';
     if (mSub) mSub.value = '';
     if (mExam) mExam.value = '';
-    state.bankFilters = { subject_id: '', exam_id: '', status: 'all', sort: 'wrong_count' };
+    state.bankFilters = { search: '', subject_id: '', exam_id: '', status: 'all', sort: 'wrong_count' };
     state.manualFilters = { subject_id: '', exam_id: '', count: ($('manualCount') && $('manualCount').value) || '10', sort: ($('manualSort') && $('manualSort').value) || 'wrong_count' };
     var historyContent = $('historyContent');
     if (historyContent) historyContent.innerHTML = '';
@@ -479,6 +634,7 @@
     if (bankEmpty) bankEmpty.hidden = true;
     renderStats();
     renderBank();
+    renderHistory();
   }
 
   function handleProfileSubmit(event) {
@@ -504,7 +660,29 @@
       setNote('Không khởi tạo được mã định danh học sinh trên trình duyệt này.', 'error');
       return;
     }
-    var token = RQ.getOrCreateStudentToken(name, className);
+    var targetKey = profileIdentityKey(name, className);
+    var existingToken = '';
+    (state.profiles || []).forEach(function (p) {
+      if (profileIdentityKey(p.student_name, p.student_class) === targetKey) {
+        existingToken = p.student_token;
+      }
+    });
+    var switchingProfile = !!state.profile &&
+      (!existingToken || existingToken !== state.profile.student_token);
+    if (switchingProfile && hasActiveSession()) {
+      var proceed = true;
+      try {
+        proceed = window.confirm('Bạn đang có phiên ôn tập chưa hoàn thành. Đổi hồ sơ sẽ tạm dừng phiên này (tiến độ đã được lưu để tiếp tục sau). Tiếp tục?');
+      } catch (error) {
+        proceed = true;
+      }
+      if (!proceed) return;
+    }
+    var token = existingToken || RQ.getOrCreateStudentToken(name, className);
+    if (!token) {
+      setNote('Không tạo được mã định danh học sinh trên trình duyệt này.', 'error');
+      return;
+    }
     var profile = RQ.rememberStudent(name, className, token);
     if (!profile) {
       setNote('Không lưu được hồ sơ học sinh trên trình duyệt này.', 'error');
@@ -840,9 +1018,23 @@
   }
 
   // ---------------- Thống kê, bộ lọc, sắp xếp ----------------
+  function emptyStats() {
+    return { total: 0, due: 0, overdue: 0, new: 0, learning: 0, review: 0, mastered: 0 };
+  }
+
+  function normalizeStats(value) {
+    var stats = emptyStats();
+    if (!value || typeof value !== 'object') return stats;
+    Object.keys(stats).forEach(function (key) {
+      var n = Number(value[key]);
+      stats[key] = isFinite(n) ? n : 0;
+    });
+    return stats;
+  }
+
   function computeStats(items, nowMs) {
     var now = Number.isFinite(nowMs) ? nowMs : Date.now();
-    var stats = { total: 0, due: 0, overdue: 0, new: 0, learning: 0, review: 0, mastered: 0 };
+    var stats = emptyStats();
     (items || []).forEach(function (item) {
       stats.total += 1;
       var status = srsStatusClient(item, now);
@@ -883,8 +1075,73 @@
 
   function recomputeDerived() {
     state.fixtures = null;
-    state.stats = computeStats(state.items, Date.now());
-    state.facets = computeFacets(state.items);
+    if (state.bankPartial && state.serverStats) {
+      state.stats = normalizeStats(state.serverStats);
+      state.facets = state.serverFacets || computeFacets(state.items);
+    } else {
+      state.stats = computeStats(state.items, Date.now());
+      state.facets = computeFacets(state.items);
+    }
+  }
+
+  function localDateKey(value) {
+    var d = value instanceof Date ? value : new Date(value);
+    if (!isFinite(d.getTime())) return '';
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function computeAccuracy(events, days) {
+    var now = Date.now();
+    var cutoff = now - days * DAY_MS;
+    var list = (events || []).filter(function (ev) {
+      var ms = Date.parse(ev && ev.created_at);
+      return isFinite(ms) && ms >= cutoff && ms <= now + 60000;
+    });
+    var correct = list.filter(function (ev) { return !!ev.correct; }).length;
+    return {
+      total: list.length,
+      correct: correct,
+      pct: list.length ? Math.round((correct / list.length) * 100) : null
+    };
+  }
+
+  function computeStreak(events) {
+    var daySet = new Set();
+    (events || []).forEach(function (ev) {
+      var key = localDateKey(ev && ev.created_at);
+      if (key) daySet.add(key);
+    });
+    if (!daySet.size) return 0;
+    var cursor = new Date();
+    cursor.setHours(12, 0, 0, 0);
+    if (!daySet.has(localDateKey(cursor))) {
+      cursor.setDate(cursor.getDate() - 1);
+      if (!daySet.has(localDateKey(cursor))) return 0;
+    }
+    var streak = 0;
+    while (daySet.has(localDateKey(cursor))) {
+      streak += 1;
+      cursor.setDate(cursor.getDate() - 1);
+    }
+    return streak;
+  }
+
+  function computeWeakSubjects(items) {
+    var map = new Map();
+    (items || []).forEach(function (item) {
+      var id = item.subject_id || item.subject_name || 'khac';
+      var name = item.subject_name || item.subject_id || 'Khác';
+      var key = id + '|' + name;
+      if (!map.has(key)) map.set(key, { id: id, name: name, total: 0, due: 0, wrongCount: 0, mastered: 0 });
+      var row = map.get(key);
+      row.total += 1;
+      row.wrongCount += Number(item.wrong_count) || 0;
+      if (item.status && item.status.due) row.due += 1;
+      if (item.srs && item.srs.state === 'mastered') row.mastered += 1;
+    });
+    return Array.from(map.values()).sort(function (a, b) {
+      return b.due - a.due || b.wrongCount - a.wrongCount || b.total - a.total || a.name.localeCompare(b.name, 'vi');
+    }).slice(0, 3);
   }
 
   function hashString(str) {
@@ -920,12 +1177,56 @@
     return true;
   }
 
+  function normalizeSearchText(value) {
+    var text = String(value == null ? '' : value).toLowerCase();
+    try {
+      text = text.normalize('NFD');
+    } catch (error) {}
+    return text
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/[^a-z0-9\s]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function stripHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function buildItemSearchText(item) {
+    var q = item && item.question ? item.question : {};
+    var parts = [
+      stripHtml(q.question),
+      Array.isArray(q.options) ? q.options.map(stripHtml).join(' ') : '',
+      item && item.exam_title ? item.exam_title : '',
+      item && item.subject_name ? item.subject_name : '',
+      item && item.question_type ? typeLabel(item.question_type) : ''
+    ];
+    return normalizeSearchText(parts.join(' '));
+  }
+
+  function itemMatchesSearch(item, query) {
+    if (!query) return true;
+    var tokens = query.split(' ').filter(Boolean);
+    if (!tokens.length) return true;
+    var haystack = buildItemSearchText(item);
+    return tokens.every(function (token) { return haystack.indexOf(token) >= 0; });
+  }
+
   function filterItems(items, filters) {
     var f = filters || {};
+    var search = normalizeSearchText(f.search || '');
     return (items || []).filter(function (item) {
       if (f.subject_id && item.subject_id !== f.subject_id) return false;
       if (f.exam_id && item.exam_id !== f.exam_id) return false;
       if (!itemMatchesStatus(item, f.status)) return false;
+      if (search && !itemMatchesSearch(item, search)) return false;
       return true;
     });
   }
@@ -999,24 +1300,76 @@
   }
 
   function renderStats() {
-    var stats = state.stats || {};
+    var loaded = !!(state.profile && state.bankLoaded);
+    var card = $('learningDashboard');
+    if (card) card.setAttribute('aria-busy', loaded ? 'false' : 'true');
     var grid = $('statsGrid');
+    var dashSub = $('dashboardSub');
+    var dashDue = $('dashDue');
+    var dashNote = $('dashDueNote');
+    var stats = state.stats || emptyStats();
+
+    if (!loaded) {
+      if (grid) {
+        grid.innerHTML = ['Tổng câu sai', 'Cần ôn hôm nay', 'Câu mới', 'Đang học / ôn tập', 'Đã ghi nhớ'].map(function (label) {
+          return '<div class="stat-card skeleton"><div class="label">' + escapeHtml(label) +
+            '</div><div class="value">—</div></div>';
+        }).join('');
+      }
+      if (dashSub) dashSub.textContent = state.profile ? 'Đang tải dữ liệu học tập…' : 'Chọn hồ sơ để xem tiến bộ học tập.';
+      if (dashDue) dashDue.textContent = '—';
+      if (dashNote) dashNote.textContent = state.profile ? 'Đang tải ngân hàng câu sai…' : 'Chưa có dữ liệu';
+      var pText = $('progressText');
+      if (pText) pText.textContent = '—';
+      var pFill = $('progressFill');
+      if (pFill) pFill.style.width = '0%';
+      var pTrack = $('progressTrack');
+      if (pTrack) pTrack.setAttribute('aria-valuenow', '0');
+      var pDetail = $('statsDetail');
+      if (pDetail) pDetail.textContent = state.profile ? 'Đang tải số liệu…' : '';
+      renderDashboardPanels();
+      return;
+    }
+
+    var cards = [
+      { cls: '', label: 'Tổng câu sai', value: Number(stats.total) || 0 },
+      { cls: 'due', label: 'Cần ôn hôm nay', value: Number(stats.due) || 0 },
+      { cls: '', label: 'Câu mới', value: Number(stats.new) || 0 },
+      { cls: 'learning', label: 'Đang học / ôn tập', value: (Number(stats.learning) || 0) + (Number(stats.review) || 0) },
+      { cls: 'mastered', label: 'Đã ghi nhớ', value: Number(stats.mastered) || 0 }
+    ];
     if (grid) {
-      var cards = [
-        { cls: '', label: 'Tổng câu sai', value: Number(stats.total) || 0 },
-        { cls: 'due', label: 'Đến hạn', value: Number(stats.due) || 0 },
-        { cls: 'overdue', label: 'Quá hạn >24h', value: Number(stats.overdue) || 0 },
-        { cls: '', label: 'Câu mới', value: Number(stats.new) || 0 },
-        { cls: 'mastered', label: 'Đã ghi nhớ', value: Number(stats.mastered) || 0 }
-      ];
       grid.innerHTML = cards.map(function (c) {
         return '<div class="stat-card ' + c.cls + '"><div class="label">' + escapeHtml(c.label) +
           '</div><div class="value">' + c.value + '</div></div>';
       }).join('');
     }
+
     var total = Number(stats.total) || 0;
     var mastered = Number(stats.mastered) || 0;
+    var due = Number(stats.due) || 0;
+    var overdue = Number(stats.overdue) || 0;
+    var newCount = Number(stats.new) || 0;
     var pct = total > 0 ? Math.round((mastered / total) * 1000) / 10 : 0;
+
+    if (dashDue) dashDue.textContent = String(due);
+    if (dashNote) {
+      var noteParts = [];
+      noteParts.push(newCount > 0 ? newCount + ' câu mới' : 'Không có câu mới');
+      if (overdue > 0) noteParts.push(overdue + ' quá hạn >24h');
+      if (state.bankPartial && state.serverTotal) {
+        noteParts.push('đang hiển thị ' + state.items.length + '/' + state.serverTotal + ' câu');
+      }
+      dashNote.textContent = noteParts.join(' · ');
+    }
+    if (dashSub) {
+      var sub = state.bankPartial && state.serverTotal
+        ? 'Số liệu tổng hợp từ máy chủ · hiển thị ' + state.items.length + '/' + state.serverTotal + ' câu đã tải.'
+        : 'Cập nhật ' + formatDate(state.lastSyncAt || Date.now()) + '.';
+      if (state.bankFromCache) sub += ' Đang dùng dữ liệu lưu trên thiết bị.';
+      dashSub.textContent = sub;
+    }
+
     var progressText = $('progressText');
     if (progressText) progressText.textContent = pct + '%';
     var fill = $('progressFill');
@@ -1025,10 +1378,89 @@
     if (track) track.setAttribute('aria-valuenow', String(Math.round(pct)));
     var detail = $('statsDetail');
     if (detail) {
-      detail.textContent = 'Đang học: ' + (Number(stats.learning) || 0) +
-        ' · Đang ôn tập: ' + (Number(stats.review) || 0) +
-        ' · Đã ghi nhớ: ' + mastered +
-        ' · Câu mới chưa ôn SRS: ' + (Number(stats.new) || 0);
+      detail.textContent = 'Trong đó: ' + newCount + ' câu mới · ' + overdue + ' quá hạn >24h · ' +
+        (Number(stats.learning) || 0) + ' đang học · ' + (Number(stats.review) || 0) + ' đang ôn tập · ' +
+        mastered + ' đã ghi nhớ.';
+    }
+    renderDashboardPanels();
+  }
+
+  function renderDashboardPanels() {
+    var accuracyEl = $('dashboardAccuracy');
+    var weakEl = $('dashboardWeak');
+    var activityEl = $('dashboardActivity');
+    var loaded = !!(state.profile && state.bankLoaded);
+
+    if (accuracyEl) {
+      if (!loaded) {
+        accuracyEl.innerHTML = '<p class="muted small-text">Đang tải…</p>';
+      } else if (!state.history.loaded && !state.history.error) {
+        accuracyEl.innerHTML = '<p class="muted small-text">Đang tải lịch sử gần đây…</p>';
+      } else if (state.history.error && !(state.history.events && state.history.events.length)) {
+        accuracyEl.innerHTML = '<p class="muted small-text">Chưa tải được lịch sử gần đây. Bấm “Làm mới” để thử lại.</p>';
+      } else {
+        var events = Array.isArray(state.history.events) ? state.history.events : [];
+        var acc7 = computeAccuracy(events, 7);
+        var acc30 = computeAccuracy(events, 30);
+        var streak = computeStreak(events);
+        var pct7 = acc7.pct == null ? '—' : acc7.pct + '%';
+        var pct30 = acc30.pct == null ? '—' : acc30.pct + '%';
+        accuracyEl.innerHTML = '<div class="accuracy-grid">' +
+          '<div class="accuracy-item"><span class="accuracy-label">7 ngày</span><strong>' + escapeHtml(pct7) + '</strong>' +
+            '<span class="accuracy-sub">' + acc7.correct + '/' + acc7.total + ' lượt đúng</span></div>' +
+          '<div class="accuracy-item"><span class="accuracy-label">30 ngày</span><strong>' + escapeHtml(pct30) + '</strong>' +
+            '<span class="accuracy-sub">' + acc30.correct + '/' + acc30.total + ' lượt đúng</span></div>' +
+          '<div class="accuracy-item"><span class="accuracy-label">Chuỗi ngày</span><strong>' + streak + '</strong>' +
+            '<span class="accuracy-sub">ngày có hoạt động</span></div>' +
+        '</div>' +
+        '<p class="muted small-text dash-footnote">Dựa trên tối đa ' + events.length + ' lượt làm gần nhất.</p>';
+      }
+    }
+
+    if (weakEl) {
+      if (!loaded) {
+        weakEl.innerHTML = '<p class="muted small-text">Đang tải…</p>';
+      } else {
+        var weak = computeWeakSubjects(state.items);
+        if (!weak.length) {
+          weakEl.innerHTML = '<p class="muted small-text">Chưa có môn nào cần chú ý.</p>';
+        } else {
+          weakEl.innerHTML = '<div class="weak-list">' + weak.map(function (s) {
+            var ratio = s.total ? Math.round((s.due / s.total) * 100) : 0;
+            return '<button type="button" class="weak-row" data-dashboard-subject="' + escapeHtml(s.id) + '">' +
+              '<span class="weak-top"><b>' + escapeHtml(s.name) + '</b><span>' + s.due + '/' + s.total + ' cần ôn</span></span>' +
+              '<span class="weak-bar" aria-hidden="true"><span style="width:' + ratio + '%"></span></span>' +
+              '<span class="weak-meta">' + s.wrongCount + ' lần sai · ' + s.mastered + ' câu đã ghi nhớ</span>' +
+            '</button>';
+          }).join('') + '</div>';
+        }
+      }
+    }
+
+    if (activityEl) {
+      if (!loaded || (!state.history.loaded && !state.history.error)) {
+        activityEl.innerHTML = '<p class="muted small-text">Đang tải…</p>';
+      } else if (state.history.error && !(state.history.events && state.history.events.length)) {
+        activityEl.innerHTML = '<p class="muted small-text">Chưa tải được hoạt động gần đây. Bấm “Làm mới” để thử lại.</p>';
+      } else {
+        var evs = Array.isArray(state.history.events) ? state.history.events : [];
+        if (!evs.length) {
+          activityEl.innerHTML = '<p class="muted small-text">Chưa có hoạt động làm bài hoặc ôn tập.</p>';
+        } else {
+          activityEl.innerHTML = '<div class="activity-list">' + evs.slice(0, 5).map(function (ev) {
+            var where = [];
+            if (ev.subject_name || ev.subject_id) where.push(ev.subject_name || ev.subject_id);
+            if (ev.exam_title || ev.exam_id) where.push(ev.exam_title || ev.exam_id);
+            var dotCls = ev.correct ? 'ok' : (ev.outcome === 'partial' ? 'partial' : 'bad');
+            return '<div class="activity-row">' +
+              '<span class="activity-dot ' + dotCls + '" aria-hidden="true"></span>' +
+              '<div><div class="activity-title">' + escapeHtml(sourceLabel(ev.source) + ' · ' + outcomeLabel(ev.outcome)) + '</div>' +
+              '<div class="activity-meta">' + (where.length ? escapeHtml(where.join(' · ')) + ' · ' : '') +
+                escapeHtml(formatDate(ev.created_at)) + '</div></div>' +
+            '</div>';
+          }).join('') + '</div>';
+        }
+      }
     }
   }
 
@@ -1053,26 +1485,26 @@
     if (q && item.last_selected_answer !== null && item.last_selected_answer !== undefined) {
       selectedLine = '<div class="q-answer-line">Lần chọn gần nhất: ' + formatAnswerHtml(q, item.last_selected_answer) + '</div>';
     }
-    var detailsHtml = '<details><summary>Xem chi tiết, đáp án &amp; lịch ôn</summary>' +
+    var detailsHtml = '<details><summary>Xem đáp án, lịch sử &amp; lịch ôn</summary>' +
       '<div class="q-detail">' +
         renderStaticOptions(q, item.last_selected_answer) +
         '<div class="q-answer-line">Đáp án đúng: ' + formatAnswerHtml(q, correctValue) + '</div>' +
+        selectedLine +
         '<div class="q-answer-line">' + escapeHtml(dueLine) + '</div>' +
         '<div class="q-answer-line">' + escapeHtml(srsMeta) + '</div>' +
-        '<div class="form-actions" style="margin-top:12px">' +
-          '<button type="button" class="btn primary small" data-action="practice-item" data-key="' + escapeHtml(item.question_key) + '">Luyện câu này ngay</button>' +
-        '</div>' +
       '</div></details>';
 
     return '<article class="q-card" data-question-key="' + escapeHtml(item.question_key) + '">' +
       '<div class="q-card-head">' + statusBadge + subjectBadge + examBadge + typeBadge + wrongBadge + '</div>' +
       '<div class="q-text">' + questionHtml + '</div>' +
-      '<div class="q-answer-line">Đáp án đúng: ' + formatAnswerHtml(q, correctValue) + '</div>' +
-      selectedLine +
       '<div class="q-meta">' +
         '<span>Sai gần nhất: ' + escapeHtml(formatDate(item.last_wrong_at)) + '</span>' +
         '<span>Làm gần nhất: ' + escapeHtml(formatDate(item.last_attempt_at)) + ' (' + escapeHtml(outcomeLabel(item.last_outcome)) + ')</span>' +
         '<span>' + escapeHtml(dueLine) + '</span>' +
+      '</div>' +
+      '<div class="q-card-actions">' +
+        '<button type="button" class="btn primary small" data-action="practice-item" data-key="' + escapeHtml(item.question_key) + '">Luyện câu này ngay</button>' +
+        '<span class="muted small-text">Đáp án được ẩn để bạn tự kiểm tra trước.</span>' +
       '</div>' +
       detailsHtml +
     '</article>';
@@ -1082,6 +1514,9 @@
     var list = $('bankList');
     var empty = $('bankEmpty');
     var count = $('bankCount');
+    var searchClear = $('bankSearchClear');
+    var searchValue = state.bankFilters.search || '';
+    if (searchClear) searchClear.hidden = !searchValue;
     if (!list) return;
     if (!state.profile || !state.bankLoaded) {
       list.innerHTML = '';
@@ -1091,14 +1526,39 @@
     }
     var filtered = sortItems(filterItems(state.items, state.bankFilters), state.bankFilters.sort, false);
     var total = state.items.length;
+    var hasFilter = !!(searchValue || state.bankFilters.subject_id || state.bankFilters.exam_id ||
+      (state.bankFilters.status && state.bankFilters.status !== 'all'));
     if (count) {
-      count.textContent = filtered.length === total
-        ? 'Hiển thị ' + filtered.length + ' câu sai'
-        : 'Hiển thị ' + filtered.length + ' / ' + total + ' câu sai';
+      if (searchValue) {
+        count.textContent = 'Tìm thấy ' + filtered.length + ' / ' + total + ' câu sai cho “' + searchValue.trim() + '”';
+      } else if (filtered.length === total) {
+        count.textContent = 'Hiển thị ' + filtered.length + ' câu sai';
+      } else {
+        count.textContent = 'Hiển thị ' + filtered.length + ' / ' + total + ' câu sai';
+      }
+      if (state.bankPartial && state.serverTotal) {
+        count.textContent += ' · đã tải ' + total + '/' + state.serverTotal + ' câu';
+      }
       if (state.bankFromCache) count.textContent += ' · dữ liệu lưu trên thiết bị';
     }
+    var emptyTitle = $('bankEmptyTitle');
+    var emptyText = $('bankEmptyText');
+    var emptyReset = $('bankEmptyReset');
     if (empty) empty.hidden = filtered.length > 0;
+    if (emptyReset) emptyReset.hidden = !hasFilter;
     if (!filtered.length) {
+      if (emptyTitle) {
+        emptyTitle.textContent = searchValue
+          ? 'Không tìm thấy câu phù hợp'
+          : (hasFilter ? 'Chưa có câu sai phù hợp bộ lọc' : 'Ngân hàng câu sai đang trống');
+      }
+      if (emptyText) {
+        emptyText.textContent = searchValue
+          ? 'Thử từ khóa ngắn hơn, bỏ dấu hoặc xóa bộ lọc để xem toàn bộ ngân hàng.'
+          : (hasFilter
+            ? 'Hãy đổi môn/đề/trạng thái hoặc xóa bộ lọc để xem các câu khác.'
+            : 'Hãy làm một đề và nộp bài để câu sai được tự động lưu vào ngân hàng.');
+      }
       list.innerHTML = '';
       return;
     }
@@ -1121,6 +1581,10 @@
       items: state.items,
       stats: state.stats,
       facets: state.facets,
+      server_stats: state.serverStats,
+      server_facets: state.serverFacets,
+      server_total: state.serverTotal,
+      bank_partial: state.bankPartial,
       cached_at: Date.now()
     };
     return putStore(STORE_BANK, record);
@@ -1151,15 +1615,41 @@
     renderBank();
   }
 
+  function statusSnapshot(item) {
+    var st = srsStatusClient(item, Date.now());
+    return {
+      due: st.due,
+      overdue: st.overdue,
+      is_new: st.is_new,
+      state: item && item.srs && item.srs.state ? item.srs.state : 'new'
+    };
+  }
+
+  function adjustServerStats(oldSnap, newItem) {
+    if (!state.bankPartial || !state.serverStats || !oldSnap) return;
+    var next = statusSnapshot(newItem);
+    var stats = state.serverStats;
+    ['due', 'overdue', 'is_new'].forEach(function (key) {
+      var statKey = key === 'is_new' ? 'new' : key;
+      if (oldSnap[key] !== next[key]) stats[statKey] = (Number(stats[statKey]) || 0) + (next[key] ? 1 : 0) - (oldSnap[key] ? 1 : 0);
+    });
+    ['learning', 'review', 'mastered'].forEach(function (key) {
+      if (oldSnap.state === key && next.state !== key) stats[key] = Math.max(0, (Number(stats[key]) || 0) - 1);
+      if (oldSnap.state !== key && next.state === key) stats[key] = (Number(stats[key]) || 0) + 1;
+    });
+  }
+
   function replaceBankItem(questionKey, newItem) {
     if (!newItem) return;
     var idx = -1;
     for (var i = 0; i < state.items.length; i += 1) {
       if (state.items[i].question_key === questionKey) { idx = i; break; }
     }
+    var oldSnap = idx >= 0 ? statusSnapshot(state.items[idx]) : null;
     if (idx >= 0) state.items[idx] = newItem;
     else state.items.push(newItem);
     ensureItemStatus(newItem);
+    if (idx >= 0) adjustServerStats(oldSnap, newItem);
     syncSessionItemRefs(questionKey, newItem);
     refreshAfterBankMutation();
   }
@@ -1167,6 +1657,7 @@
   function applyLocalAttempt(questionKey, mode, grading, requestedRating, nowMs) {
     var item = findItemByKey(questionKey);
     if (!item) return { item: null, srsResult: null };
+    var oldSnap = statusSnapshot(item);
     var now = Number.isFinite(nowMs) ? nowMs : Date.now();
     var nowIso = new Date(now).toISOString();
     item.last_selected_answer = grading.answer;
@@ -1191,6 +1682,7 @@
       });
     }
     ensureItemStatus(item);
+    adjustServerStats(oldSnap, item);
     syncSessionItemRefs(questionKey, item);
     refreshAfterBankMutation();
     return { item: item, srsResult: srsResult };
@@ -1296,6 +1788,7 @@
       sessionId: sessionId || null,
       startedAt: Date.now(),
       questionStartedAt: Date.now(),
+      finishedAt: null,
       phase: 'answering',
       currentAnswer: null,
       currentGrading: null,
@@ -1332,6 +1825,7 @@
       var setup = $('manualSetup');
       if (setup) setup.hidden = true;
       setNote('', '');
+      saveSession('manual');
       renderSession('manual');
     });
   }
@@ -1360,6 +1854,7 @@
       var setup = $('srsSetup');
       if (setup) setup.hidden = true;
       setNote('', '');
+      saveSession('srs');
       renderSession('srs');
     });
   }
@@ -1375,6 +1870,7 @@
       var setup = $('manualSetup');
       if (setup) setup.hidden = true;
       setNote('', '');
+      saveSession('manual');
       renderSession('manual');
     });
   }
@@ -1616,9 +2112,12 @@
     session.questionStartedAt = Date.now();
     if (session.index >= session.items.length) {
       session.phase = 'summary';
+      session.finishedAt = Date.now();
+      deleteSavedSession(mode, state.profile);
       completeRemoteSession(session);
     } else {
       session.phase = 'answering';
+      saveSession(mode);
     }
     renderSession(mode);
   }
@@ -1633,6 +2132,7 @@
       if (!ok) return;
       if (session.sessionId) completeRemoteSession(session);
     }
+    deleteSavedSession(mode, state.profile);
     state[key] = null;
     var slot = $(mode === 'manual' ? 'manualSession' : 'srsSession');
     if (slot) slot.innerHTML = '';
@@ -1734,6 +2234,40 @@
     return html;
   }
 
+  function wrongResultsOfSession(session) {
+    var seen = new Set();
+    var items = [];
+    ((session && session.results) || []).forEach(function (r) {
+      if (!r || r.correct || !r.item || !r.question_key) return;
+      if (seen.has(r.question_key)) return;
+      seen.add(r.question_key);
+      items.push(r.item);
+    });
+    return items;
+  }
+
+  function startRetryWrongSession(mode, session) {
+    var wrongItems = wrongResultsOfSession(session);
+    if (!wrongItems.length || !state.profile) return;
+    var token = state.profile.student_token;
+    deleteSavedSession(mode, state.profile);
+    var oldKey = mode === 'srs' ? 'srsSession' : 'manualSession';
+    state[oldKey] = null;
+    switchTab('manual');
+    setSetupBusy('manual', true);
+    var filters = { retry: true, count: wrongItems.length, sort: 'recent' };
+    createRemoteSession('manual', filters, wrongItems.length).then(function (sessionId) {
+      setSetupBusy('manual', false);
+      if (!state.profile || state.profile.student_token !== token) return;
+      state.manualSession = makeSession('manual', wrongItems, filters, sessionId);
+      var setup = $('manualSetup');
+      if (setup) setup.hidden = true;
+      setNote('Đang ôn lại ' + wrongItems.length + ' câu sai từ phiên trước.', 'ok');
+      saveSession('manual');
+      renderSession('manual');
+    });
+  }
+
   function renderSession(mode) {
     var session = state[mode === 'manual' ? 'manualSession' : 'srsSession'];
     var slot = $(mode === 'manual' ? 'manualSession' : 'srsSession');
@@ -1744,25 +2278,49 @@
     }
     var modeLabel = mode === 'manual' ? 'Ôn thủ công' : 'Ôn theo lịch SRS';
     if (session.phase === 'summary') {
+      deleteSavedSession(mode, state.profile);
       var total = session.items.length;
+      var answeredCount = session.results.length;
       var correctCount = session.results.filter(function (r) { return r.correct; }).length;
-      var wrongCount = session.results.length - correctCount;
+      var wrongCount = answeredCount - correctCount;
       var queuedCount = session.results.filter(function (r) { return r.queued; }).length;
+      var accuracy = answeredCount ? Math.round((correctCount / answeredCount) * 100) : 0;
+      var wrongItems = wrongResultsOfSession(session);
+      var durationMs = Math.max(0, (session.finishedAt || Date.now()) - (session.startedAt || Date.now()));
+      var durationMin = Math.max(1, Math.round(durationMs / 60000));
+      var wrongHtml = '';
+      if (wrongItems.length) {
+        wrongHtml = '<div class="summary-wrong">' +
+          '<h3>Câu cần ôn lại (' + wrongItems.length + ')</h3>' +
+          '<ul class="summary-wrong-list">' + wrongItems.map(function (item) {
+            var q = item.question || {};
+            var snippet = stripHtml(q.question || '').slice(0, 160);
+            if ((q.question || '').length > 160) snippet += '…';
+            return '<li><span class="badge overdue">' + escapeHtml(stateLabel(item)) + '</span>' +
+              '<span class="summary-wrong-text">' + escapeHtml(snippet || '(Không có nội dung câu hỏi)') + '</span>' +
+              '<span class="muted small-text">' + escapeHtml(item.exam_title || item.subject_name || '') + '</span></li>';
+          }).join('') + '</ul></div>';
+      }
       slot.innerHTML = '<div class="session-card summary-box">' +
         '<div class="session-top"><div class="session-badges"><span class="badge review">' + escapeHtml(modeLabel) + '</span>' +
         '<span class="badge mastered">Hoàn thành</span></div></div>' +
         '<div class="big">' + correctCount + ' / ' + total + ' câu đúng</div>' +
+        '<div class="summary-accuracy">Độ chính xác: <b>' + accuracy + '%</b> · Thời gian: <b>' + durationMin + ' phút</b></div>' +
         '<div class="summary-stats">' +
           '<span class="badge mastered">Đúng: ' + correctCount + '</span>' +
           '<span class="badge overdue">Chưa đúng: ' + wrongCount + '</span>' +
-          '<span class="badge">Đã làm: ' + session.results.length + ' / ' + total + '</span>' +
+          '<span class="badge">Đã làm: ' + answeredCount + ' / ' + total + '</span>' +
           (queuedCount ? '<span class="badge due">Chờ đồng bộ: ' + queuedCount + '</span>' : '') +
         '</div>' +
+        wrongHtml +
         '<p class="muted small-text">' + (mode === 'manual'
           ? 'Kết quả phiên thủ công đã được ghi vào lịch sử; lịch SRS không thay đổi.'
           : 'Lịch SRS đã được cập nhật theo các mức Again / Hard / Good bạn chọn.') + '</p>' +
-        '<div class="form-actions" style="justify-content:center;margin-top:14px">' +
-          '<button type="button" class="btn primary" data-action="close-session">Đóng phiên &amp; chọn phiên khác</button>' +
+        '<div class="form-actions summary-actions">' +
+          (wrongItems.length
+            ? '<button type="button" class="btn primary" data-action="retry-wrong">Ôn lại ' + wrongItems.length + ' câu sai</button>'
+            : '') +
+          '<button type="button" class="btn ghost" data-action="close-session">Đóng phiên &amp; chọn phiên khác</button>' +
         '</div>' +
       '</div>';
       return;
@@ -1823,6 +2381,7 @@
       var errEl = $('session-error-' + mode);
       if (errEl) errEl.textContent = session.error;
     }
+    saveSession(mode);
   }
 
   function showSessionError(mode, message) {
@@ -1901,6 +2460,8 @@
       closeSession(mode);
     } else if (action === 'next-question') {
       nextSessionQuestion(mode);
+    } else if (action === 'retry-wrong') {
+      startRetryWrongSession(mode, session);
     } else if (action === 'rate') {
       var rating = String(target.getAttribute('data-rating') || '').toLowerCase();
       if (['again', 'hard', 'good'].indexOf(rating) >= 0) {
@@ -1933,6 +2494,10 @@
       state.bankLoaded = true;
       state.bankFromCache = true;
       state.lastSyncAt = Number(record.cached_at) || 0;
+      state.serverStats = record.server_stats || null;
+      state.serverFacets = record.server_facets || null;
+      state.serverTotal = Number(record.server_total) || state.items.length;
+      state.bankPartial = !!record.bank_partial && state.serverTotal > state.items.length;
       recomputeDerived();
       renderBankScreen();
       if (offline) {
@@ -1943,6 +2508,10 @@
       state.items = [];
       state.bankLoaded = true;
       state.bankFromCache = false;
+      state.serverStats = null;
+      state.serverFacets = null;
+      state.serverTotal = 0;
+      state.bankPartial = false;
       recomputeDerived();
       renderBankScreen();
       if (offline) {
@@ -1951,6 +2520,9 @@
       }
     }
     await updatePendingUI();
+    if (state.profile && state.profile.student_token === token && !state.history.loaded) {
+      loadHistory(false);
+    }
   }
 
   async function loadBank(options) {
@@ -1976,6 +2548,9 @@
     try {
       var items = [];
       var offset = 0;
+      var serverStats = null;
+      var serverFacets = null;
+      var serverTotal = 0;
       while (offset < MAX_BANK_ITEMS) {
         var res = await apiWithStudent(
           API.bank + '?limit=' + PAGE_SIZE + '&offset=' + offset + '&sort=wrong_count',
@@ -1991,6 +2566,9 @@
           failedMessage = res.message || 'Không tải được ngân hàng câu sai.';
           break;
         }
+        if (res.data.stats) serverStats = res.data.stats;
+        if (res.data.facets) serverFacets = res.data.facets;
+        serverTotal = Math.max(serverTotal, Number(res.data.stats && res.data.stats.total) || 0);
         var page = Array.isArray(res.data.items) ? res.data.items : [];
         items = items.concat(page);
         var total = Number(res.data.filtered_total) || 0;
@@ -2017,9 +2595,15 @@
         state.bankFromCache = false;
         state.offline = false;
         state.lastSyncAt = Date.now();
+        state.serverStats = serverStats;
+        state.serverFacets = serverFacets;
+        state.serverTotal = serverTotal || items.length;
+        state.bankPartial = !!(serverStats && state.serverTotal > items.length);
         recomputeDerived();
         renderBankScreen();
-        setNote('Đã tải ' + items.length + ' câu sai từ máy chủ. Dữ liệu được lưu trên thiết bị để dùng ngoại tuyến.', 'ok');
+        setNote(state.bankPartial
+          ? 'Đã tải ' + items.length + '/' + state.serverTotal + ' câu sai từ máy chủ (giới hạn hiển thị ' + MAX_BANK_ITEMS + ' câu). Số liệu tổng hợp lấy từ máy chủ.'
+          : 'Đã tải ' + items.length + ' câu sai từ máy chủ. Dữ liệu được lưu trên thiết bị để dùng ngoại tuyến.', state.bankPartial ? 'warn' : 'ok');
         await persistBankCache();
         succeeded = true;
       }
@@ -2038,7 +2622,7 @@
     } else {
       await updatePendingUI();
     }
-    if (isCurrent() && state.activeTab === 'history') loadHistory(false);
+    if (isCurrent() && (state.activeTab === 'history' || !state.history.loaded)) loadHistory(false);
   }
 
   // ---------------- Đồng bộ hàng đợi ôn tập ----------------
@@ -2050,14 +2634,22 @@
     var token = state.profile.student_token;
     var entries = await getAllStore(STORE_OUTBOX);
     if (!state.profile || state.profile.student_token !== token) return 0;
-    var pending = entries.filter(function (e) { return e && e.student_token === token; }).length;
+    var mine = entries.filter(function (e) { return e && e.student_token === token; });
+    var pending = mine.filter(function (e) { return !e.dead; }).length;
+    var failed = mine.filter(function (e) { return !!e.dead; }).length;
     state.pendingCount = pending;
+    state.failedCount = failed;
     if (flushingOutbox) {
       setSyncPill('Đang đồng bộ…', '');
     } else if (navigator.onLine === false || state.offline) {
-      setSyncPill(pending > 0 ? 'Ngoại tuyến · ' + pending + ' chờ đồng bộ' : 'Ngoại tuyến', 'offline');
-    } else if (pending > 0) {
-      setSyncPill('Còn ' + pending + ' câu chờ đồng bộ', 'offline');
+      var offlineText = pending > 0 ? 'Ngoại tuyến · ' + pending + ' chờ đồng bộ' : 'Ngoại tuyến';
+      if (failed > 0) offlineText += ' · ' + failed + ' lỗi';
+      setSyncPill(offlineText, 'offline');
+    } else if (pending > 0 || failed > 0) {
+      var parts = [];
+      if (pending > 0) parts.push('Còn ' + pending + ' câu chờ đồng bộ');
+      if (failed > 0) parts.push(failed + ' câu lỗi đồng bộ');
+      setSyncPill(parts.join(' · '), 'offline');
     } else if (state.bankLoaded) {
       setSyncPill('Đã đồng bộ', 'ready');
     } else {
@@ -2081,7 +2673,7 @@
     try {
       var entries = await getAllStore(STORE_OUTBOX);
       entries = entries.filter(function (e) {
-        return e && e.student_token === token && e.payload && e.event_id;
+        return e && e.student_token === token && e.payload && e.event_id && !e.dead;
       }).sort(function (a, b) { return (a.created_at || 0) - (b.created_at || 0); });
 
       for (var i = 0; i < entries.length; i += 1) {
@@ -2109,11 +2701,14 @@
           changed = true;
           continue;
         }
-        // Lỗi 4xx không thể thử lại (ví dụ câu đã bị xóa khỏi ngân hàng):
-        // bỏ khỏi hàng đợi để không chặn các câu khác.
-        await deleteStore(STORE_OUTBOX, entry.event_id);
-        removed += 1;
-        changed = true;
+        // Lỗi 4xx: giữ lại để không mất câu trả lời và không chặn các câu khác.
+        // Sau 3 lần thất bại, đánh dấu dead để người dùng thấy có lỗi đồng bộ.
+        entry.attempts = (Number(entry.attempts) || 0) + 1;
+        entry.last_error = res.message || ('Máy chủ từ chối với HTTP ' + res.status + '.');
+        entry.last_status = res.status || 0;
+        entry.failed_at = Date.now();
+        if (entry.attempts >= 3) entry.dead = true;
+        await putStore(STORE_OUTBOX, entry);
       }
     } catch (error) {
       // Không làm treo giao diện nếu IndexedDB lỗi bất ngờ.
@@ -2161,6 +2756,24 @@
     return '—';
   }
 
+  function facetSubjectName(id) {
+    if (!id) return '';
+    var list = (state.facets && state.facets.subjects) || [];
+    for (var i = 0; i < list.length; i += 1) {
+      if (list[i].id === id) return list[i].name || id;
+    }
+    return id;
+  }
+
+  function facetExamTitle(id) {
+    if (!id) return '';
+    var list = (state.facets && state.facets.exams) || [];
+    for (var i = 0; i < list.length; i += 1) {
+      if (list[i].id === id) return list[i].title || id;
+    }
+    return id;
+  }
+
   function renderHistory() {
     var box = $('historyContent');
     if (!box) return;
@@ -2181,8 +2794,8 @@
           var modeText = s.mode === 'srs' ? 'SRS' : 'Thủ công';
           var statusText = s.completed_at ? 'Hoàn thành' : 'Đang làm / chưa đóng';
           var filterParts = [];
-          if (s.filters && s.filters.subject_id) filterParts.push('Môn: ' + s.filters.subject_id);
-          if (s.filters && s.filters.exam_id) filterParts.push('Đề: ' + s.filters.exam_id);
+          if (s.filters && s.filters.subject_id) filterParts.push('Môn: ' + facetSubjectName(s.filters.subject_id));
+          if (s.filters && s.filters.exam_id) filterParts.push('Đề: ' + facetExamTitle(s.filters.exam_id));
           return '<div class="history-row">' +
             '<div class="top"><span>' + escapeHtml(modeText) + ' · ' + escapeHtml(statusText) + '</span>' +
             '<span>' + escapeHtml(formatDate(s.started_at)) + '</span></div>' +
@@ -2225,6 +2838,7 @@
       }
     }
     box.innerHTML = html;
+    renderDashboardPanels();
   }
 
   async function loadHistory(force) {
@@ -2312,6 +2926,10 @@
         var found = null;
         state.profiles.forEach(function (p) { if (p.student_token === token) found = p; });
         if (!found) return;
+        if (!confirmSwitchProfile(found.student_token)) {
+          profileSelect.value = state.profile ? state.profile.student_token : '';
+          return;
+        }
         var nameInput = $('profileName');
         if (nameInput) nameInput.value = found.student_name;
         setProfileClassValue(found.student_class);
@@ -2355,6 +2973,134 @@
         var btn = event.target && event.target.closest ? event.target.closest('.tab') : null;
         if (!btn) return;
         switchTab(btn.getAttribute('data-tab'));
+      });
+      tabs.addEventListener('keydown', function (event) {
+        var buttons = Array.prototype.slice.call(tabs.querySelectorAll('.tab'));
+        if (!buttons.length) return;
+        var current = buttons.indexOf(document.activeElement);
+        if (current < 0) return;
+        var next = -1;
+        if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (current + 1) % buttons.length;
+        else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (current - 1 + buttons.length) % buttons.length;
+        else if (event.key === 'Home') next = 0;
+        else if (event.key === 'End') next = buttons.length - 1;
+        if (next < 0) return;
+        event.preventDefault();
+        var target = buttons[next];
+        switchTab(target.getAttribute('data-tab'));
+        target.focus();
+      });
+    }
+
+    var bankSearch = $('bankSearch');
+    var bankSearchClear = $('bankSearchClear');
+    function applyBankSearch(value, immediate) {
+      var next = String(value == null ? '' : value);
+      if (bankSearch && bankSearch.value !== next) bankSearch.value = next;
+      state.bankFilters.search = next.trim();
+      if (state.searchTimer) {
+        clearTimeout(state.searchTimer);
+        state.searchTimer = 0;
+      }
+      if (immediate) {
+        renderBank();
+      } else {
+        state.searchTimer = setTimeout(function () {
+          state.searchTimer = 0;
+          renderBank();
+        }, 160);
+      }
+    }
+    if (bankSearch) {
+      bankSearch.addEventListener('input', function () {
+        state.bankFilters.search = bankSearch.value.trim();
+        if (state.searchTimer) clearTimeout(state.searchTimer);
+        state.searchTimer = setTimeout(function () {
+          state.searchTimer = 0;
+          renderBank();
+        }, 160);
+      });
+      bankSearch.addEventListener('search', function () {
+        applyBankSearch(bankSearch.value, true);
+      });
+      bankSearch.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && bankSearch.value) {
+          event.preventDefault();
+          applyBankSearch('', true);
+        }
+      });
+    }
+    if (bankSearchClear) {
+      bankSearchClear.addEventListener('click', function () {
+        applyBankSearch('', true);
+        if (bankSearch) bankSearch.focus();
+      });
+    }
+    var bankEmptyReset = $('bankEmptyReset');
+    if (bankEmptyReset) {
+      bankEmptyReset.addEventListener('click', function () {
+        if (state.searchTimer) { clearTimeout(state.searchTimer); state.searchTimer = 0; }
+        state.bankFilters.search = '';
+        state.bankFilters.subject_id = '';
+        state.bankFilters.exam_id = '';
+        state.bankFilters.status = 'all';
+        if (bankSearch) bankSearch.value = '';
+        var bankSubjectEl = $('bankSubject');
+        var bankExamEl = $('bankExam');
+        var bankStatusEl = $('bankStatus');
+        if (bankSubjectEl) bankSubjectEl.value = '';
+        if (bankExamEl) bankExamEl.value = '';
+        if (bankStatusEl) bankStatusEl.value = 'all';
+        populateFacetSelects();
+        renderBank();
+        if (bankSearch) bankSearch.focus();
+      });
+    }
+
+    var dashboardRefresh = $('dashboardRefresh');
+    if (dashboardRefresh) {
+      dashboardRefresh.addEventListener('click', function () {
+        if (!state.profile) return;
+        dashboardRefresh.disabled = true;
+        var done = function () {
+          dashboardRefresh.disabled = false;
+        };
+        loadBank({ forceNetwork: true }).then(function () {
+          return loadHistory(true);
+        }).then(done, done);
+      });
+    }
+    var dashboardStartSrs = $('dashboardStartSrs');
+    if (dashboardStartSrs) {
+      dashboardStartSrs.addEventListener('click', function () {
+        switchTab('srs');
+        if (state.profile && state.bankLoaded && !state.srsSession) {
+          startSrsSession();
+        }
+      });
+    }
+    var dashboardWeak = $('dashboardWeak');
+    if (dashboardWeak) {
+      dashboardWeak.addEventListener('click', function (event) {
+        var btn = event.target && event.target.closest ? event.target.closest('[data-dashboard-subject]') : null;
+        if (!btn) return;
+        var subjectId = btn.getAttribute('data-dashboard-subject') || '';
+        state.bankFilters.subject_id = subjectId;
+        state.bankFilters.exam_id = '';
+        state.bankFilters.status = 'all';
+        var bankSubjectEl = $('bankSubject');
+        if (bankSubjectEl) bankSubjectEl.value = subjectId;
+        var bankExamEl = $('bankExam');
+        if (bankExamEl) bankExamEl.value = '';
+        var bankStatusEl = $('bankStatus');
+        if (bankStatusEl) bankStatusEl.value = 'all';
+        populateFacetSelects();
+        switchTab('bank');
+        renderBank();
+        var bankList = $('bankList');
+        if (bankList && bankList.scrollIntoView) {
+          try { bankList.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (error) { bankList.scrollIntoView(); }
+        }
       });
     }
 
@@ -2482,9 +3228,14 @@
       updatePendingUI();
     });
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'visible' && state.profile && navigator.onLine !== false) {
+      if (document.visibilityState === 'hidden') {
+        saveActiveSessionsToStorage();
+      } else if (document.visibilityState === 'visible' && state.profile && navigator.onLine !== false) {
         flushOutbox(true);
       }
+    });
+    window.addEventListener('pagehide', function () {
+      saveActiveSessionsToStorage();
     });
     window.addEventListener('exam-result-synced', function () {
       if (!state.profile || navigator.onLine === false) return;

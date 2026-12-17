@@ -32,6 +32,38 @@ function parseDurationMs(value) {
   return value;
 }
 
+/*
+ * UPDATE SRS có điều kiện optimistic lock theo srs_last_event_key đã đọc.
+ * Nếu một request khác (event_id khác) đã cập nhật câu này trước, câu lệnh
+ * không khớp WHERE (changes = 0) và caller sẽ đọc lại trạng thái mới rồi
+ * tính SM-2 tiếp thay vì ghi đè kết quả của request kia.
+ */
+function buildSrsUpdateStatement(env, srsResult, eventKey, studentId, questionKey, expectedLastEventKey, updatedAt) {
+  return env.DB.prepare(
+    'UPDATE wrong_questions SET ' +
+    ' srs_ease = ?, srs_interval_days = ?, srs_repetitions = ?, srs_lapses = ?, ' +
+    ' srs_state = ?, srs_due_at = ?, srs_last_reviewed_at = ?, ' +
+    ' srs_last_event_key = ?, updated_at = ? ' +
+    'WHERE student_id = ? AND question_key = ? ' +
+    ' AND COALESCE(srs_last_event_key, \'\') = ? ' +
+    ' AND COALESCE(srs_last_event_key, \'\') <> ?'
+  ).bind(
+    srsResult.ease_factor,
+    srsResult.interval_days,
+    srsResult.repetitions,
+    srsResult.lapses,
+    srsResult.state,
+    srsResult.due_at,
+    updatedAt,
+    eventKey,
+    updatedAt,
+    studentId,
+    questionKey,
+    expectedLastEventKey || '',
+    eventKey
+  );
+}
+
 export async function onRequestPost(context) {
   try {
     const env = context.env || {};
@@ -163,30 +195,12 @@ export async function onRequestPost(context) {
       createdAt
     ));
 
+    let srsStatementIndex = -1;
     if (srsResult) {
-      // Chỉ cập nhật khi srs_last_event_key khác event này: nếu event bị
-      // INSERT OR IGNORE (gửi lại) hoặc request song song thì không áp dụng
-      // SM-2 hai lần.
-      statements.push(env.DB.prepare(
-        'UPDATE wrong_questions SET ' +
-        ' srs_ease = ?, srs_interval_days = ?, srs_repetitions = ?, srs_lapses = ?, ' +
-        ' srs_state = ?, srs_due_at = ?, srs_last_reviewed_at = ?, ' +
-        ' srs_last_event_key = ?, updated_at = ? ' +
-        'WHERE student_id = ? AND question_key = ? ' +
-        ' AND COALESCE(srs_last_event_key, \'\') <> ?'
-      ).bind(
-        srsResult.ease_factor,
-        srsResult.interval_days,
-        srsResult.repetitions,
-        srsResult.lapses,
-        srsResult.state,
-        srsResult.due_at,
-        createdAt,
-        eventKey,
-        createdAt,
-        studentId,
-        questionKey,
-        eventKey
+      srsStatementIndex = statements.length;
+      statements.push(buildSrsUpdateStatement(
+        env, srsResult, eventKey, studentId, questionKey,
+        row.srs_last_event_key || '', createdAt
       ));
     }
 
@@ -203,6 +217,28 @@ export async function onRequestPost(context) {
     const results = await env.DB.batch(statements);
     const inserted = !!(results && results[0] && results[0].meta && Number(results[0].meta.changes) > 0);
 
+    // Nếu event mới được ghi nhưng UPDATE SRS không khớp optimistic lock
+    // (request khác đã cập nhật cùng câu), đọc lại trạng thái và áp dụng SM-2
+    // tiếp từ trạng thái mới để không mất kết quả của event này.
+    if (inserted && srsResult) {
+      let srsApplied = !!(srsStatementIndex >= 0 && results[srsStatementIndex] &&
+        results[srsStatementIndex].meta && Number(results[srsStatementIndex].meta.changes) > 0);
+      for (let attempt = 0; !srsApplied && attempt < 6; attempt += 1) {
+        const freshRow = await env.DB.prepare(
+          'SELECT * FROM wrong_questions WHERE student_id = ? AND question_key = ?'
+        ).bind(studentId, questionKey).first();
+        if (!freshRow) break;
+        const freshSrs = computeSrsUpdate(freshRow, requestedRating, grading.correct, nowMs);
+        const retryResult = await buildSrsUpdateStatement(
+          env, freshSrs, eventKey, studentId, questionKey,
+          freshRow.srs_last_event_key || '', createdAt
+        ).run();
+        if (retryResult && retryResult.meta && Number(retryResult.meta.changes) > 0) {
+          srsApplied = true;
+        }
+      }
+    }
+
     const updated = await env.DB.prepare(
       'SELECT * FROM wrong_questions WHERE student_id = ? AND question_key = ?'
     ).bind(studentId, questionKey).first();
@@ -216,19 +252,19 @@ export async function onRequestPost(context) {
         correct: grading.correct,
         outcome: grading.outcome
       };
-      if (srsResult) {
+      if (srsResult && updated) {
         responseSrs = {
           applied: true,
           requested_rating: srsResult.requested_rating,
           effective_rating: srsResult.effective_rating,
           downgraded: srsResult.downgraded,
-          ease_factor: srsResult.ease_factor,
-          interval_days: srsResult.interval_days,
-          repetitions: srsResult.repetitions,
-          lapses: srsResult.lapses,
-          state: srsResult.state,
-          due_at: srsResult.due_at,
-          last_reviewed_at: createdAt
+          ease_factor: Number(updated.srs_ease),
+          interval_days: Number(updated.srs_interval_days),
+          repetitions: Number(updated.srs_repetitions),
+          lapses: Number(updated.srs_lapses),
+          state: updated.srs_state,
+          due_at: updated.srs_due_at,
+          last_reviewed_at: updated.srs_last_reviewed_at || createdAt
         };
       }
     } else {

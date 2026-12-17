@@ -679,6 +679,46 @@ async function main() {
       return r.json.session && r.json.session.answered_count === 1 && r.json.session.correct_count === 1;
     }));
 
+  // Hai request song song KHÁC event_id cho cùng câu: cả hai event phải được
+  // ghi và SM-2 phải áp dụng tuần tự (không ghi đè / mất một lần cập nhật).
+  const concDiffSessionRes = await api('/api/review/sessions', {
+    method: 'POST', token: tokenA,
+    body: { mode: 'srs', total_questions: 2, filters: { include_due: true, include_new: true, count: 2 } }
+  });
+  const concDiffSessionId = concDiffSessionRes.json && concDiffSessionRes.json.session.id;
+  const q8 = singleItems[7];
+  const concDiffPayloadA = {
+    mode: 'srs', question_key: q8.question_key, answer: correctAnswerFor(q8.question),
+    rating: 'good', event_id: makeTokenEventId('concdiff'), session_id: concDiffSessionId
+  };
+  const concDiffPayloadB = {
+    mode: 'srs', question_key: q8.question_key, answer: correctAnswerFor(q8.question),
+    rating: 'good', event_id: makeTokenEventId('concdiff'), session_id: concDiffSessionId
+  };
+  const concDiffResults = await Promise.all([
+    api('/api/wrong-questions/review', { method: 'POST', token: tokenA, body: concDiffPayloadA }),
+    api('/api/wrong-questions/review', { method: 'POST', token: tokenA, body: concDiffPayloadB })
+  ]);
+  const bankAfterConcDiff = await getBank(tokenA, 'limit=100');
+  const concDiffItem = bankAfterConcDiff.json.items.find(function (item) { return item.question_key === q8.question_key; });
+  const concDiffHistory = await api('/api/wrong-questions/history?question_key=' + q8.question_key + '&limit=100', { token: tokenA });
+  const concDiffEvents = concDiffHistory.json.items.filter(function (e) { return e.source === 'srs'; });
+  const concDiffSessions = await api('/api/review/sessions?limit=20', { token: tokenA });
+  const concDiffSession = concDiffSessions.json.sessions.find(function (s) { return s.id === concDiffSessionId; });
+  check('Hai request song song khác event_id: cả hai trả 201 và ghi đủ 2 event',
+    concDiffResults.every(function (r) { return r.status === 201 && r.json && r.json.duplicate === false; }) &&
+    concDiffEvents.length === 2 && concDiffSession &&
+    concDiffSession.answered_count === 2 && concDiffSession.correct_count === 2,
+    'statuses=' + concDiffResults.map(function (r) { return r.status; }).join(',') +
+    ' events=' + concDiffEvents.length +
+    ' session=' + (concDiffSession && concDiffSession.answered_count));
+  check('Hai request song song khác event_id: SM-2 áp dụng tuần tự (reps=2, interval=6, review)',
+    concDiffItem && concDiffItem.srs.repetitions === 2 &&
+    concDiffItem.srs.interval_days === 6 && concDiffItem.srs.state === 'review' &&
+    concDiffItem.srs.lapses === 0 &&
+    Math.abs(concDiffItem.srs.ease_factor - 2.5) < 1e-9,
+    'item=' + JSON.stringify(concDiffItem && concDiffItem.srs));
+
   const completeSrs = await api('/api/review/sessions', {
     method: 'POST', token: tokenA, body: { action: 'complete', session_id: srsSessionId }
   });
@@ -698,12 +738,12 @@ async function main() {
     statusLearning.status === 200 && statusLearning.json.filtered_total > 0 &&
     statusLearning.json.items.every(function (item) { return item.srs.state === 'learning'; }));
   const newAfterSrs = await getBank(tokenA, 'status=new&limit=100');
-  // 6 câu khác nhau đã được ôn SRS: q3, q4, q5, q6, srsIdem, q7.
+  // 7 câu khác nhau đã được ôn SRS: q3, q4, q5, q6, srsIdem, q7, q8.
   check('Bộ lọc status=new giảm sau khi ôn SRS',
     newAfterSrs.status === 200 &&
-    newAfterSrs.json.filtered_total === expectedQuestions - 6 &&
+    newAfterSrs.json.filtered_total === expectedQuestions - 7 &&
     newAfterSrs.json.items.every(function (item) { return item.status.is_new === true; }),
-    'new=' + newAfterSrs.json.filtered_total + ', expected=' + (expectedQuestions - 6));
+    'new=' + newAfterSrs.json.filtered_total + ', expected=' + (expectedQuestions - 7));
 
   /* ---------------------------------------------------------------- */
   section('Tương thích client cũ: nộp bài không gửi token');
